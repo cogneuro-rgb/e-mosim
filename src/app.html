@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#16303b"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png">
+<title>E-MoSim · Eye movements simulator</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d2430;--mut:#6b7380;--line:#dcd8ce;--acc:#1f6f8b;--bad:#c0392b;--ok:#2e8b57;--warn:#d18a00}
+*{box-sizing:border-box}body{margin:0;font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:8px 14px;background:#16303b;color:#fff;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+header h1{font-size:16px;margin:0}header span{font-size:12px;opacity:.75}
+.app{position:relative;--c1:300px;--c3:470px;display:grid;grid-template-columns:var(--c1) minmax(0,1fr) var(--c3);gap:10px;padding:8px;align-items:start}
+.app>div{min-width:0}
+@media(min-width:1181px){.app{height:calc(100vh - 62px)}.app>div{display:flex;flex-direction:column;gap:8px}.app>div>.card{margin:0;flex:0 0 auto}.app>div{max-height:100%;overflow-y:auto;overflow-x:hidden;padding-right:2px}}
+#cwrap{width:min(100%,calc(54vh * 1.6981));aspect-ratio:720/424;margin:4px auto}
+#cwrap canvas{width:100%;height:100%}
+#tracecard{display:flex;flex-direction:column}#tracecard #traces{flex:1 1 auto;min-height:150px;height:clamp(300px,52vh,560px)}
+#facecard #cwrap{max-width:100%}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.card{position:relative}
+.card{overflow-x:hidden;overflow-y:auto;min-height:44px;overflow-wrap:anywhere;word-break:normal;padding-bottom:14px}
+.card.collapsed{height:auto!important;overflow:hidden}.card.collapsed>*:not(h3.bar):not(.rsz){display:none!important}.card.collapsed{padding-bottom:4px}
+h3.bar{position:sticky;top:-8px;z-index:4;margin:-8px -10px 6px!important;padding:7px 10px!important;background:#eef3f5;border-bottom:1px solid var(--line);border-radius:8px 8px 0 0;cursor:grab;user-select:none;touch-action:none;display:flex;align-items:center;gap:6px}
+h3.bar:active{cursor:grabbing}body.dragmode{user-select:none;-webkit-user-select:none}h3.bar .gi{color:#7d8894;font-size:15px;letter-spacing:-2px}h3.bar .tt{flex:1;min-width:0}h3.bar .cb{padding:0 7px;line-height:18px;font-size:12px;background:#fff;cursor:pointer}
+.rsz{position:sticky;bottom:-14px;height:12px;margin:2px -10px -14px;cursor:ns-resize;touch-action:none;background:linear-gradient(#0000,#dfe7ec);border-radius:0 0 8px 8px;text-align:center;font-size:9px;line-height:12px;color:#7d8894;user-select:none;z-index:4}.rsz:hover{background:linear-gradient(#0000,#bfd3dc)}
+.card.dragging{box-shadow:0 8px 24px #0004;position:relative;z-index:60;pointer-events:none;opacity:.92}
+td,th{overflow-wrap:anywhere}table{table-layout:auto;max-width:100%}pre,textarea{max-width:100%;overflow-x:auto}
+.grip{position:absolute;top:2px;right:4px;width:30px;height:22px;display:flex;align-items:center;justify-content:center;cursor:grab;color:#8a94a0;font-size:16px;letter-spacing:-2px;border-radius:5px;touch-action:none;user-select:none;z-index:3;background:rgba(255,255,255,.85)}
+.grip:hover{background:#e6edf2;color:#1d2430}
+.qlock>*:not(h3.bar):not(.rsz){display:none!important}.qlock::after{content:'Lesion settings are hidden during a quiz question. They are revealed after you answer.';display:block;padding:14px 4px;font-size:12px;color:#5b6572}
+#aboutPanel{position:fixed;left:50%;top:48px;transform:translateX(-50%);width:min(940px,96vw);max-height:calc(100vh - 64px);overflow:auto;background:#fff;border:1px solid #9fb3bd;border-radius:10px;box-shadow:0 14px 40px #0005;z-index:200;padding:14px 18px 16px;display:none;font:13.5px/1.5 system-ui;color:#1d2430}
+#aboutPanel.on{display:block}#aboutPanel h2{margin:0 0 4px;font-size:18px}#aboutPanel h4{margin:14px 0 3px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#2a5f74}
+#aboutPanel p{margin:4px 0}#aboutPanel ul,#aboutPanel ol{margin:3px 0 3px 20px;padding:0}#aboutPanel li{margin:3px 0}
+#aboutPanel .x{position:sticky;top:0;float:right;font-size:14px;padding:2px 10px}
+#aboutPanel .box{background:#f4f9fb;border-left:3px solid #2a7d94;padding:6px 10px;border-radius:0 6px 6px 0;margin:6px 0}
+#aboutPanel .warn{background:#fdf4ea;border-left-color:#c9772a}
+.qopt{display:block;border:1px solid var(--line);border-radius:7px;padding:6px 9px;margin:4px 0;cursor:pointer}.qopt:hover{background:#eef5f8}.qopt.sel{border-color:#2a7d94;background:#e3f0f4}.qopt.ok{border-color:#2e8b57;background:#e2f3e8}.qopt.bad{border-color:#c0392b;background:#f9e3e0}
+.qbox{border-left:3px solid #2a7d94;background:#f4f9fb;padding:6px 9px;margin:6px 0;border-radius:0 6px 6px 0}
+.dropmark{height:6px;border-radius:3px;background:#2a7d94;margin:3px 0}
+.split{position:absolute;top:8px;bottom:8px;width:10px;margin-left:-5px;cursor:col-resize;z-index:5;touch-action:none}
+.split::after{content:'';position:absolute;left:4px;top:0;bottom:0;width:2px;background:#cfd8de;border-radius:1px}
+.split:hover::after,.split.on::after{background:#2a7d94}
+@media(max-width:1180px){.split{display:none}}
+.card h3{margin:0 0 6px;padding-right:34px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+select,button,input[type=number]{font:inherit;max-width:100%;min-width:0;padding:3px 6px;border:1px solid var(--line);border-radius:5px;background:#fff}
+button{cursor:pointer}button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}button:hover{filter:brightness(.96)}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0}.row>*{min-width:0;max-width:100%}
+.grp{font-size:11px;font-weight:600;color:var(--acc);margin:8px 0 2px;border-bottom:1px solid var(--line)}
+.les{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px;gap:4px;align-items:center;margin:1px 0;font-size:11.5px}
+.les input[type=range]{width:100%;margin:0}.les .lbl{white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+.les.on .lbl{color:var(--bad);font-weight:600}
+.hdr{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px;font-size:10px;color:var(--mut);text-align:center}
+canvas{display:block;max-width:100%;border-radius:6px;background:#fbfaf7}
+#cartoon{border:1px solid var(--line)}
+.tabs{display:flex;gap:3px;margin-bottom:6px;flex-wrap:wrap}.tabs button{padding:3px 8px}.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.pane{display:none}.pane.on{display:block}
+table{border-collapse:collapse;width:100%;font-size:11.5px}td,th{border-bottom:1px solid #eee;padding:2px 4px;text-align:left}th{color:var(--mut);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.abn{color:var(--bad);font-weight:600}.nrm{color:var(--ok)}
+.note{font-size:11px;color:var(--mut)}
+.find li{margin:2px 0}.find{padding-left:16px;margin:4px 0}
+.pass{color:var(--ok)}.fail{color:var(--bad);font-weight:700}
+textarea{width:100%;height:70px;font:11px monospace}
+.badge{display:inline-block;padding:0 6px;border-radius:9px;background:#eef3f5;font-size:11px}
+#anatpage{display:none;max-width:1250px;margin:10px auto 0;padding:12px 16px 30px;background:#fff;border:1px solid var(--line);border-radius:8px}
+#anatpage .cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+#anSvg{width:100%;height:auto;max-height:78vh;display:block;background:#fbfaf7;border:1px solid var(--line);border-radius:6px}
+#anInfo h3{margin:0 0 4px;font-size:17px;color:#16303b}#anInfo h4{margin:12px 0 2px;font-size:13px;color:#2a5f74;text-transform:uppercase;letter-spacing:.04em}#anInfo ul{margin:2px 0 4px 18px;padding:0}#anInfo li{margin:2px 0}#anInfo .anbtn{margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}#anInfo .cur{color:#6b7380;font-size:12px}
+#mathpage{display:none;max-width:980px;margin:0 auto;padding:14px 18px 40px;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:10px;font:14px/1.5 Georgia,'Times New Roman',serif}
+#mathpage h2{font-family:system-ui;font-size:20px;margin:6px 0}#mathpage h3{font-family:system-ui;font-size:15px;margin:22px 0 4px;border-bottom:1px solid var(--line);padding-bottom:2px;color:#16303b}
+.mp .lead{color:#333}.mp .toc{font:12px system-ui;background:#f1f5f7;padding:6px 8px;border-radius:6px;margin:8px 0}.mp .toc a{color:var(--acc);margin:0 2px}
+.eq{margin:8px 0;padding:6px 10px;background:#fafaf6;border-left:3px solid var(--acc);font-family:'Cambria Math',Cambria,Georgia,serif;font-size:14.5px;overflow-x:auto;position:relative;padding-right:52px;white-space:normal;overflow-wrap:anywhere}
+.eq .n{position:absolute;right:8px;top:6px;color:#888;font:11px system-ui}
+.tag{font:10.5px system-ui;padding:0 5px;border-radius:8px;border:1px solid}.tag.lit{background:#e8f4ec;border-color:#9ccaa9;color:#245a35}.tag.ass{background:#fdf0e0;border-color:#e0b27a;color:#7a4b0c}
+.blk{width:100%;max-width:860px;background:#fbfbf8;border:1px solid var(--line);border-radius:6px}
+.mp table{font:12px system-ui;margin:6px 0}.mp .note{font:12px/1.4 system-ui}
+.mp ul li{margin:3px 0}
+#liveCtl{display:none}#liveCtl .row{margin:2px 0}#liveCtl button{padding:2px 7px}
+canvas#cartoon{cursor:crosshair;touch-action:none}
+@media(max-width:1180px){.app{grid-template-columns:290px minmax(0,1fr)}.app>:nth-child(3){grid-column:1/-1}#cwrap{width:min(100%,calc(46vh * 1.6981))}}
+@media(max-width:760px){
+ body{font-size:14px}header{padding:6px 10px;gap:6px}header h1{font-size:15px}header>span{display:none}
+ .app{grid-template-columns:minmax(0,1fr);padding:6px;gap:8px}.app>:nth-child(3){grid-column:auto}
+ #cwrap{width:100%}#traces{height:300px}
+ .tabs button{padding:6px 9px}button,select{min-height:34px}
+ #anatpage .cols{grid-template-columns:minmax(0,1fr)}#mathpage,#anatpage{margin:6px 0 0;padding:10px 10px 30px;border-radius:0}
+ .eq{font-size:13.5px}
+}
+.zbar{display:flex;gap:4px;align-items:center;margin:2px 0 4px}.zbar button{padding:2px 9px;font-weight:700}.zbar .note{margin-left:6px}
+#anSvg,#path{touch-action:none;cursor:grab}
+#mathpage{overflow-wrap:anywhere}#mathpage svg{max-width:100%;height:auto}
+.mp table{display:block;overflow-x:auto;max-width:100%}
+</style></head><body>
+<header><h1>E-MoSim <span style="font-weight:400;font-size:13px;opacity:.85">Eye movements simulator</span></h1>
+<button id="aboutBtn" class="pri" title="What is this simulator and how do I use it?">ⓘ About</button> <button id="layoutBtn" title="Restore the default panel layout">⟲ Layout</button> <button id="anatBtn" style="margin-left:auto">🧠 Anatomy</button><button id="mathBtn" style="margin-left:8px">∑ Mathematics</button><span>ear → brainstem → cerebellum → basal ganglia → vestibular cortex → medial frontal cortex · offline, single file · research/teaching model, not a diagnostic tool</span></header>
+<div id="aboutPanel" role="dialog" aria-label="About E-MoSim"><button class="x" id="aboutX">✕ Close</button>
+<h2>E-MoSim · Eye movements simulator</h2>
+<p><b>E-MoSim is an eye movement simulator built to improve clinical understanding and to support clinical training.</b> It is a virtual patient. You damage a chosen part of the balance and eye-movement pathways (inner ear, brainstem, cerebellum, basal ganglia, thalamus, cortex) and then examine the patient as you would at the bedside. It runs offline in this one file and is for teaching and research, not diagnosis.</p>
+
+<h4>How it helps</h4>
+<ul><li><b>Clinical eye-movement testing.</b> Look for nystagmus, test the head impulse, saccades, pursuit, convergence, the gaze range and the subjective visual vertical (SVV), and see which abnormal result goes with which lesion. The Exam tab compares your patient with a healthy reference.</li>
+<li><b>Function of each brain region.</b> Switch a structure off and see what is lost: PPRF (horizontal saccades), riMLF (vertical saccades), omnipause neurons (stops saccades), MLF (adduction), flocculus (pursuit and gaze holding), nodulus (VOR duration), frontal and parietal eye fields and colliculus (saccade start), basal ganglia (saccade size and timing), medial frontal cortex (voluntary control). The Anatomy page lists each structure with its postulated function.</li>
+<li><b>Practice.</b> The Quiz gives a history, hides the lesion, and asks you to find it from your own examination.</li></ul>
+
+<h4>Quick start</h4>
+<ol><li>Pick a preset in <i>Virtual lesions</i> and press Load, or set your own lesions.</li>
+<li>In <i>Test &amp; bedside controls</i> use the live bedside exam: click the face to move the finger, turn the head, test convergence, turn the light off.</li>
+<li>Press <i>Run full bedside exam</i> in the Exam tab to read the measures and the findings.</li></ol>
+
+<h4>Limits</h4>
+<p>Lesion effects are simplified and use typical published sizes, not patient data. Real lesions are less clean than the presets. The Mathematics page gives every equation.</p>
+</div>
+<div class="app">
+<!-- LEFT: lesions -->
+<div>
+ <div class="card" id="lescard"><h3>Virtual lesions</h3>
+  <div class="row"><select id="preset" style="flex:1"></select><button id="applyPreset">Load</button><button id="clearAll">Clear</button></div>
+  <div class="row"><label style="flex:1;min-width:0;overflow:hidden">Central compensation <span class="badge" id="compV">0%</span><br><input id="comp" type="range" min="0" max="100" value="0" style="width:100%;margin:0;box-sizing:border-box"></label></div>
+  <div class="row"><label>Viewing eye <select id="viewEye"><option value="auto">auto</option><option value="R">R</option><option value="L">L</option></select></label>
+   <span class="note">R = patient's right = screen left</span></div>
+  <div class="hdr"><span></span><span>R (screen left)</span><span>L</span></div>
+  <div id="lesions"></div>
+  <p class="note">Sliders = lesion severity 0–100 % (click a node in the Pathway tab to toggle). Midline structures use one slider. Compensation reduces static signs (nystagmus, tilt reaction, SVV) but not dynamic losses (head-impulse gain).</p>
+ </div>
+</div>
+<!-- CENTER -->
+<div>
+ <div class="card" id="ctlcard"><h3>Test &amp; bedside controls</h3>
+  <div class="row"><b>Test</b>
+   <select id="test" style="flex:1">
+    <option value="live">● LIVE bedside exam — click the face / use buttons; runs until Stop</option>
+    <option value="spont_dark">Spontaneous nystagmus — in darkness (Frenzel)</option>
+    <option value="spont_fix">Spontaneous nystagmus — with fixation</option>
+    <option value="tilt">Static head roll: ocular counter-roll, skew, SVV</option>
+    <option value="hit">Head impulse test (R then L)</option>
+    <option value="saccade">Horizontal saccades ±20° (INO, dysmetria)</option>
+    <option value="gaze">Eccentric gaze holding ±30° (gaze-evoked nystagmus)</option>
+    <option value="pursuit">Smooth pursuit (0.4 Hz)</option>
+    <option value="sine">Sinusoidal rotation VOR (dark)</option>
+    <option value="step">Velocity-step rotation (time constant, velocity storage)</option>
+    <option value="converge">Convergence (near target)</option>
+    <option value="vsac">Vertical saccades (±15°, up to 25°)</option>
+    <option value="memsac">Memory-guided saccades (FEF / PEF / SC)</option>
+    <option value="antisac">Antisaccades (frontal inhibition)</option>
+    <option value="npc">Near point of convergence (40 → 3 cm)</option>
+   </select><button class="pri" id="run">↻ Run / restart</button></div>
+  <div class="row" id="params"></div>
+  <div id="liveCtl">
+   <div class="row"><b>Finger</b>
+    <button data-f="R">◀ patient's R</button><button data-f="L">patient's L ▶</button><button data-f="U">▲ up</button><button data-f="D">▼ down</button><button data-f="C">● centre</button>
+    <button id="hpat">H-pattern</button><button id="swp">Pursuit sweep</button></div>
+   <div class="row"><label><input type="checkbox" id="lvLight" checked> light + target (off = dark / Frenzel)</label>
+    <button id="convBtn" class="pri">⇢ Convergence test (finger → nose)</button> <label><input type="checkbox" id="lvNear"> near target</label> <input id="nearD" type="range" min="3" max="50" value="33" style="width:90px"><span id="nearV" style="min-width:42px">33 cm</span>
+    <label><input type="checkbox" id="lvSmooth" checked> finger glides (50°/s)</label></div>
+   <div class="row"><b>Head</b>
+    <label>roll <input id="hRoll" type="range" min="-60" max="60" value="0" style="width:80px"></label>
+    <label>yaw <input id="hYaw" type="range" min="-60" max="60" value="0" style="width:80px"></label>
+    <label>pitch <input id="hPitch" type="range" min="-30" max="30" value="0" style="width:70px"></label>
+    <button id="hitR">Impulse → R</button><button id="hitL">Impulse → L</button><button id="hCtr">Head centre</button></div>
+   <div class="note">Click or drag on the picture to place the finger — the left half of the face is the patient's RIGHT. Arrow keys work too. Lesions, compensation and light can be changed while it runs.</div>
+  </div>
+  </div>
+ <div class="card" id="facecard"><h3>Face &amp; bedside view</h3>
+  <div id="cwrap"><canvas id="cartoon" width="720" height="424"></canvas></div>
+  <div class="row"><button id="play">■ Stop</button><input id="scrub" type="range" min="0" max="1000" value="0" style="flex:1"><label><input type="checkbox" id="loop" checked> loop</label><label>speed <select id="speed"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option><option>5</option><option>10</option></select>×</label><span class="note" id="tlabel">t = 0.00 s</span></div>
+ </div>
+</div>
+<!-- RIGHT -->
+<div>
+ <div class="card" id="tracecard"><h3>Traces</h3>
+  <canvas id="traces" width="720" height="360"></canvas>
+  <div class="note">Examiner's view: patient's right eye is on the left of the screen. Torsion + = upper pole toward the patient's right ear. Dashed = head/target.</div>
+ </div>
+ <div class="card" id="tabcard"><h3>Results &amp; tools</h3>
+  <div class="tabs" id="tabs"><button data-p="exam" class="on">Exam</button><button data-p="path">Pathway</button><button data-p="svv">SVV · HGF</button><button data-p="quiz">Quiz</button><button data-p="rehab">Rehab</button><button data-p="fit">Fit / train</button><button data-p="self">Self-test</button><button data-p="about">Model</button></div>
+  <div class="pane on" id="p-exam">
+   <div class="row"><button class="pri" id="runExam">Run full bedside exam</button><span class="note">≈ 10 tests, compared with healthy reference</span></div>
+   <div id="examOut" class="note">Press the button to examine the current lesion set.</div>
+  </div>
+  <div class="pane" id="p-path"><div class="zbar"><button data-z="in">+</button><button data-z="out">−</button><button data-z="reset">⟲</button><span class="note">drag to move, wheel / pinch to zoom</span></div><canvas id="path" width="560" height="446" style="width:100%;aspect-ratio:560/446"></canvas><div class="note">Nodes turn red with lesion severity. Click a node to toggle a 100 % lesion on that side. Level marker for the tilt reaction: low (labyrinth/medulla) → ipsiversive; above the crossing (MLF, INC, thalamus) → contraversive.</div></div>
+  <div class="pane" id="p-svv">
+   <div class="row"><button class="pri" id="runSVV">Run SVV volatility task</button><label>seed <input type="number" id="seed" value="3" style="width:56px"></label></div>
+   <canvas id="svvc" width="380" height="430"></canvas>
+   <div id="svvOut"></div>
+   <div class="note">Hidden gravity-tilt (deg) changes in a stable → volatile → stable schedule; the brainstem estimate (noisy) is fed to a 2-level continuous Hierarchical Gaussian Filter. Level 1 = perceived tilt (SVV); level 2 = log-volatility. “mFC readout” = volatility prediction error (δ₂) and its precision weight ψ₂ — a hypothesised medial-frontal signal, not a measured one.</div>
+  </div>
+  <div class="pane" id="p-quiz">
+   <div id="qBody"></div>
+  </div>
+  <div class="pane" id="p-rehab">
+   <b>Vestibular rehabilitation and central compensation</b>
+   <div class="note" style="line-height:1.35">After a peripheral loss the brain recovers by three mechanisms: <b>adaptation</b> (recalibrating VOR gain with retinal-slip error, needs head movement while looking at a target: gaze-stabilisation exercises, cerebellar flocculus), <b>habituation</b> (repeating movements that provoke symptoms reduces the response) and <b>substitution</b> (catch-up/anticipatory saccades, smooth pursuit, somatosensory and visual cues; balance training). <b>Static compensation</b> (resting asymmetry and spontaneous nystagmus) is rapid; <b>dynamic compensation</b> (VOR gain for fast head turns) is slower and incomplete. Early activity helps; bed rest and long-term vestibular suppressants slow compensation. The numbers below are illustrative assumptions, not fitted data.</div>
+   <div class="row"><label style="flex:1">Programme <select id="rhProg" style="width:100%"></select></label></div>
+   <div class="row"><label>Exercise <b id="rhDoseV">30</b> min/day <input id="rhDose" type="range" min="0" max="60" step="5" value="30" style="width:110px"></label>
+    <label>Weeks <b id="rhWkV">12</b> <input id="rhWk" type="range" min="4" max="26" value="12" style="width:90px"></label></div>
+   <div class="row"><button class="pri" id="rhRun">Simulate recovery for the loaded lesion</button><button id="rhApply">Apply selected week to the simulator</button></div>
+   <canvas id="rhCv" width="440" height="230" style="width:100%;aspect-ratio:440/230"></canvas>
+   <div class="note" id="rhLegend"></div>
+   <div id="rhTab"></div>
+   <div class="row"><label>Week shown <b id="rhSelV">6</b> <input id="rhSel" type="range" min="0" max="12" value="6" style="width:160px"></label></div>
+   <div class="note">“Apply” sets the central-compensation slider (static) and a VOR-gain adaptation term (dynamic) so the cartoon, traces, bedside tests and exam show the patient at that week. Substitution (catch-up saccades, balance strategies) is not a separate parameter here.</div>
+  </div>
+  <div class="pane" id="p-fit">
+   <b>A. VOR dynamics (velocity-storage time constant, gain)</b>
+   <div class="note">Data: post-rotatory slow-phase velocity, “seconds-after-stop, deg/s” per line. Healthy model is the template; fits τ<sub>VS</sub> and gain by Nelder–Mead.</div>
+   <textarea id="vorData" placeholder="3, 52.1&#10;5, 47.9&#10;..."></textarea>
+   <div class="row"><button id="vorSynth">Generate synthetic patient (τ=8 s, gain 0.8)</button><button class="pri" id="vorFit">Fit</button></div>
+   <div id="vorOut" class="note"></div>
+   <hr><b>B. HGF parameters (ω₁ tonic volatility, κ coupling)</b>
+   <div class="note">Data per line: “input, reported SVV”. Or generate a synthetic subject and recover the parameters.</div>
+   <textarea id="hgfData" placeholder="1.2, 0.4&#10;..."></textarea>
+   <div class="row"><button id="hgfSynth">Generate synthetic subject (ω₁=−1, κ=1.3)</button><button class="pri" id="hgfFit">Fit</button></div>
+   <div id="hgfOut" class="note"></div>
+  </div>
+  <div class="pane" id="p-self">
+   <div class="row"><button class="pri" id="runSelf">Run automated self-test</button></div><div id="selfOut"></div>
+  </div>
+  <div class="pane" id="p-about">
+   <div class="note" style="font-size:12px;color:var(--ink)">
+   <p><b>Architecture.</b> Mechanistic layer (200 Hz): semicircular canals with Ewald asymmetry (excitation 0.8 / inhibition 0.2) → vestibular-nucleus velocity storage (nodulus/uvula sets its time constant) → leaky neural integrator (NPH/MVN, flocculus) → saccade / quick-phase generator (basal-ganglia latency & gain, fastigial dysmetria) → smooth-pursuit/fixation loop with 80 ms delay (flocculus) → separate vestibular and saccadic drive to each eye, so MLF lesions slow and shorten adduction while sparing convergence → first-order orbital plant. Otolith/utricle channel drives ocular counter-roll, an observer for gravity direction, and the ocular tilt reaction (skew + torsion + SVV) with a level rule.</p>
+   <p><b>Cortical layer.</b> Perceived verticality is a 2-level continuous HGF (Mathys 2011/2014) over the brainstem tilt estimate. Vestibular thalamus / PIVC lesions add contraversive bias and lower input precision; basal ganglia lower tonic volatility; medial-frontal lesions reduce κ, so volatility cannot rescale learning.</p>
+   <p><b>Why not HGF for everything?</b> HGF is a trial-wise Bayesian belief-updating model; it is the right tool for perception/learning (SVV, volatility) but not for millisecond reflex dynamics, which are better captured by control-theoretic models (Robinson, Raphan–Cohen, Merfeld observer). Hence the hybrid.</p>
+   <p><b>Limitations (read before use).</b> Lesion effects are phenomenological, with magnitudes chosen from typical published ranges, not fitted to patient data. Basal-ganglia and medial-frontal mappings, torsional quick phases and vertical/torsional VOR are simplified; no canal-plane geometry, no BPPV/Meniere dynamics, no caloric or vergence-version coupling, no Listing's law. One-to-one structure–sign mapping is only approximate in real patients (e.g. thalamic and cortical lesions can tilt SVV either way). “Training” = parameter estimation by least squares with point estimates only (no uncertainty); τ<sub>c</sub> is not identifiable from post-rotatory decay. Not for clinical decisions.</p></div>
+  </div>
+ </div>
+</div>
+</div>
+<div id="anatpage"><h2 style="margin:4px 0">Anatomy of the graviceptive and vestibular pathways</h2>
+<div class="note">Schematic composite (coronal-style, not to scale; planes are mixed for clarity). Patient right = screen left. Click a structure to see its function, the signs that follow a lesion, and how this model implements it. Colour = current lesion severity from the simulator (green normal → red severe); dashed orange ring = seizure focus. Pathway: labyrinth → vestibular nuclei → (MLF / abducens / integrator / cerebellum) → midbrain → thalamus → PIVC → medial frontal cortex.</div>
+<div class="cols"><div><div class="zbar" id="anZ"><button data-z="in">+</button><button data-z="out">−</button><button data-z="reset">⟲</button><span class="note">drag to move · wheel or pinch to zoom · tap a structure</span></div><svg id="anSvg" viewBox="0 0 760 700" xmlns="http://www.w3.org/2000/svg"></svg><div class="note" style="margin-top:4px">Abbreviations: ri = riMLF, PP = PPRF, FN = fastigial nucleus, Nod = nodulus/uvula, NPH = NPH/MVN, Floc = flocculus, Lab = labyrinth.</div></div><div id="anInfo"></div></div></div>
+<div id="mathpage">/*MATH*/</div>
+<script>
+/*MODEL*/
+</script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const SITES=VM.SITES;
+let les=VM.blank();
+let sim=null, pb={playing:false,t:0,last:0};
+
+/* ---------- lesion panel ---------- */
+function buildLesionUI(){
+  const box=$('lesions');box.innerHTML='';let g='';
+  for(const s of SITES){
+    if(s.g!==g){g=s.g;const h=document.createElement('div');h.className='grp';h.textContent=g;box.appendChild(h);}
+    const r=document.createElement('div');r.className='les';r.id='les_'+s.k;
+    const lbl=document.createElement('span');lbl.className='lbl';lbl.textContent=s.n;lbl.title=s.n;r.appendChild(lbl);
+    const mk=(sd)=>{const i=document.createElement('input');i.type='range';i.min=0;i.max=100;i.value=0;i.dataset.k=s.k;i.dataset.sd=sd;
+      i.oninput=()=>{const v=i.value/100;if(!s.lat){les[s.k].L=v;les[s.k].R=v;syncUI();}else les[s.k][sd]=v;r.classList.toggle('on',les[s.k].L>0||les[s.k].R>0);drawPath();lesChanged();};return i;};
+    const R=mk('R'),L=mk('L');
+    if(s.lat){r.appendChild(R);r.appendChild(L);}else{R.style.gridColumn='2 / span 2';r.appendChild(R);}
+    box.appendChild(r);
+  }
+}
+function syncUI(){
+  for(const s of SITES){const r=$('les_'+s.k);const ins=r.querySelectorAll('input');
+    if(s.lat){ins[0].value=les[s.k].R*100;ins[1].value=les[s.k].L*100;}else ins[0].value=Math.max(les[s.k].L,les[s.k].R)*100;
+    r.classList.toggle('on',les[s.k].L>0||les[s.k].R>0);}
+  drawPath();lesChanged();
+}
+const pre=$('preset');for(const k of Object.keys(VM.PRESETS)){const o=document.createElement('option');o.textContent=k;pre.appendChild(o);}
+$('applyPreset').onclick=()=>{les=VM.presetLesions(pre.value);syncUI();};
+$('clearAll').onclick=()=>{les=VM.blank();syncUI();};
+$('comp').oninput=()=>{$('compV').textContent=$('comp').value+'%';lesChanged();};
+$('viewEye').onchange=()=>lesChanged();
+const opts=()=>({comp:$('comp').value/100,view:$('viewEye').value,dyn:(window.__dyn||0)});
+
+/* ---------- test parameters ---------- */
+const PARAMS={
+  tilt:[['angle','Tilt (° + = R ear down)',30,-90,90,5]],
+  sine:[['freq','Freq (Hz)',0.2,0.02,1,0.02],['vel','Peak vel (°/s)',50,10,150,5],['axis','Axis','yaw']],
+  step:[['vel','Step (°/s)',100,20,200,10],['hold','Hold (s)',40,10,60,5],['axis','Axis','yaw']],
+  pursuit:[['freq','Freq (Hz)',0.4,0.1,1,0.05],['amp','Amp (°)',20,5,30,1]]};
+function buildParams(){
+  const box=$('params');box.innerHTML='';const t=$('test').value;
+  for(const p of (PARAMS[t]||[])){
+    const l=document.createElement('label');l.textContent=p[1]+' ';let i;
+    if(p[0]==='axis'){i=document.createElement('select');for(const a of ['yaw','pitch','roll']){const o=document.createElement('option');o.textContent=a;i.appendChild(o);}}
+    else{i=document.createElement('input');i.type='number';i.value=p[2];i.min=p[3];i.max=p[4];i.step=p[5];i.style.width='64px';}
+    i.id='par_'+p[0];l.appendChild(i);box.appendChild(l);
+  }
+  if(t==='sine'){const l=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.id='par_light';l.appendChild(c);l.append(' in light');box.appendChild(l);}
+}
+function getParams(){const o={};const t=$('test').value;for(const p of (PARAMS[t]||[])){const e=$('par_'+p[0]);o[p[0]]=p[0]==='axis'?e.value:parseFloat(e.value);}
+  if($('par_light'))o.light=$('par_light').checked;return o;}
+
+/* ---------- run / playback / live ---------- */
+const live={on:false,eng:null,t:0,fx:{h:0,v:0,th:0,tv:0},cmd:{y:0,p:0,r:0},ang:{y:0,p:0,r:0},pulses:[],NB:4000,buf:null,wi:0,cnt:0,last:null,script:null,scriptT0:0,
+  light:true,near:false,smooth:true,nearD:33,npc:null};
+const KEYS=['t','vg','vgDem','hy','hp','hr','hyv','th','tv','Rh','Rv','Rt','Lh','Lv','Lt','sh','sv','st','svv','vis'];
+function startLive(){
+  live.eng=VM.makeEngine(les,opts());live.t=0;live.wi=0;live.cnt=0;live.pulses=[];live.script=null;
+  live.fx={h:0,v:0,th:0,tv:0};live.cmd={y:+$('hYaw').value,p:+$('hPitch').value,r:+$('hRoll').value};live.ang={y:live.cmd.y,p:live.cmd.p,r:live.cmd.r};
+  live.buf={};for(const k of KEYS)live.buf[k]=new Float32Array(live.NB);live.on=true;live.last=null;
+  for(let i=0;i<60;i++)liveStep();   // settle
+  live.wi=0;live.cnt=0;
+}
+function lesChanged(){if(live.on&&live.eng)live.eng.setLesions(les,opts());}
+function pulseVel(t,p){return (t>=p.t0&&t<p.t0+p.T)?p.d/p.T*(1-Math.cos(2*Math.PI*(t-p.t0)/p.T)):0;}
+function scriptTarget(ts){
+  if(live.script==='h'){const seq=[[0,0,1.5],[30,0,3],[0,0,1.5],[-30,0,3],[0,0,1.5],[0,25,3],[0,0,1.5],[0,-25,3],[0,0,1.5]];let acc=0;
+    for(const [h,v,d] of seq){acc+=d;if(ts<acc)return [h,v];}return null;}
+  if(live.script==='c'){return ts<14?[0,0]:null;}
+  if(live.script==='s'){return ts<16?[25*Math.sin(2*Math.PI*0.25*ts),0]:null;}
+  return null;
+}
+function liveStep(){
+  const dt=live.eng.dt,t=live.t,f=live.fx;
+  if(live.script==='c'){const ts=t-live.scriptT0;live.nearD=ts<7?40-36*ts/7:ts<9?4:ts<14?4+36*(ts-9)/5:40;$('nearD').value=live.nearD;$('nearV').textContent=live.nearD.toFixed(0)+' cm';
+    if(ts>=14){live.near=false;$('lvNear').checked=false;}}
+  if(live.script){const tg=scriptTarget(t-live.scriptT0);if(tg){f.th=tg[0];f.tv=tg[1];}else{live.script=null;f.th=0;f.tv=0;}}
+  let vh=0,vv=0;const dh=f.th-f.h,dv=f.tv-f.v,dist=Math.hypot(dh,dv);
+  if(dist>1e-6){const stp=live.smooth?Math.min(dist,50*dt):dist;const nh=f.h+dh/dist*stp,nv=f.v+dv/dist*stp;vh=(nh-f.h)/dt;vv=(nv-f.v)/dt;f.h=nh;f.v=nv;}
+  const lag=0.25;let yv=(live.cmd.y-live.ang.y)/lag,pv=(live.cmd.p-live.ang.p)/lag,rv=(live.cmd.r-live.ang.r)/lag;
+  live.ang.y+=yv*dt;live.ang.p+=pv*dt;live.ang.r+=rv*dt;
+  let py=0;for(const p of live.pulses)py+=pulseVel(t,p);live.ang.y+=py*dt;yv+=py;
+  if(live.pulses.length&&live.pulses.every(p=>t>p.t0+p.T+0.01))live.pulses=[];
+  const r=live.eng.step(t,{yv,pv,rv},{vis:live.light,h:f.h,v:f.v,hv:vh,vv:vv,verg:(live.near||live.script==='c')?VM.vergDemand(live.nearD):0});
+  if(live.script==='c'&&live.npc==null&&live.t-live.scriptT0<7&&r.vgDem-r.vg>6)live.npc=live.nearD;
+  const i=live.wi;for(const k of KEYS)live.buf[k][i]=r[k];live.wi=(i+1)%live.NB;live.cnt++;live.last=r;live.t+=dt;
+  const sc=live.eng.sacs;if(sc.length>1500)sc.splice(0,sc.length-1000);
+}
+function liveAdvance(sec){const n=Math.min(800,Math.round(sec/live.eng.dt));for(let i=0;i<n;i++)liveStep();}
+function liveView(){
+  const NB=live.NB,n=Math.min(live.cnt,NB),dt=live.eng.dt,start=(live.wi-n+NB)%NB;
+  const O={n,dt,test:'live',dur:n*dt,sacs:[]};
+  for(const k of KEYS){const a=new Float32Array(n);for(let i=0;i<n;i++)a[i]=live.buf[k][(start+i)%NB];O[k]=a;}
+  for(let i=0;i<n;i++)O.t[i]=i*dt;
+  const t0=live.t-n*dt;for(const q of live.eng.sacs)if(q.t>=t0)O.sacs.push(Object.assign({},q,{t:q.t-t0}));
+  O.vis=O.vis;pb.t=Math.max(0,n*dt-dt);return O;
+}
+function run(){
+  if($('test').value==='live'){startLive();pb.playing=true;pb.last=performance.now();$('play').textContent='■ Stop';requestAnimationFrame(tick);drawAll();return;}
+  live.on=false;
+  const t=$('test').value;const proto=VM.protocol(t,getParams());
+  const t0=performance.now();
+  sim=VM.simulate(proto,les,opts());sim.proto=proto;sim.test=t;sim.ms=performance.now()-t0;
+  pb.t=0;pb.playing=true;pb.last=performance.now();$('play').textContent='■ Stop';$('scrub').value=0;
+  drawAll();requestAnimationFrame(tick);
+}
+$('run').onclick=run;
+$('play').onclick=()=>{if(!sim&&!live.on)return;pb.playing=!pb.playing;$('play').textContent=pb.playing?'■ Stop':'▶ Play';
+  if(pb.playing){if(!live.on&&pb.t>=sim.n*sim.dt-0.05)pb.t=0;pb.last=performance.now();requestAnimationFrame(tick);}};
+$('scrub').oninput=()=>{if(!sim||live.on)return;pb.t=$('scrub').value/1000*(sim.n*sim.dt-sim.dt);drawAll();};
+function tick(now){
+  if(!pb.playing)return;
+  const dtr=Math.max(0,Math.min(0.1,(now-pb.last)/1000));pb.last=now;
+  if(live.on){liveAdvance(dtr*parseFloat($('speed').value));drawAll();requestAnimationFrame(tick);return;}
+  if(!sim)return;
+  pb.t=Math.max(0,pb.t+dtr*parseFloat($('speed').value));
+  const T=sim.n*sim.dt-sim.dt;
+  if(pb.t>=T){if($('loop').checked){pb.t=0;}else{pb.t=T;pb.playing=false;$('play').textContent='▶ Play';}}
+  $('scrub').value=pb.t/T*1000;drawAll();
+  if(pb.playing)requestAnimationFrame(tick);
+}
+/* live controls */
+for(const b of document.querySelectorAll('#liveCtl button[data-f]'))b.onclick=()=>{live.script=null;const m={R:[30,0],L:[-30,0],U:[0,25],D:[0,-25],C:[0,0]}[b.dataset.f];live.fx.th=m[0];live.fx.tv=m[1];};
+$('hpat').onclick=()=>{live.script='h';live.scriptT0=live.t;};$('swp').onclick=()=>{live.script='s';live.scriptT0=live.t;};
+$('lvLight').onchange=()=>{live.light=$('lvLight').checked;};$('lvNear').onchange=()=>{live.near=$('lvNear').checked;live.script=live.script==='c'?null:live.script;};$('nearD').oninput=()=>{live.nearD=+$('nearD').value;$('nearV').textContent=live.nearD+' cm';if(live.script==='c')live.script=null;if(!live.near){live.near=true;$('lvNear').checked=true;}};
+$('convBtn').onclick=()=>{if(!live.on){$('test').value='live';modeChange();run();}live.script='c';live.scriptT0=live.t;live.npc=null;live.near=true;$('lvNear').checked=true;};$('lvSmooth').onchange=()=>{live.smooth=$('lvSmooth').checked;};
+$('hRoll').oninput=()=>{live.cmd.r=+$('hRoll').value;};$('hYaw').oninput=()=>{live.cmd.y=+$('hYaw').value;};$('hPitch').oninput=()=>{live.cmd.p=+$('hPitch').value;};
+$('hCtr').onclick=()=>{for(const id of ['hRoll','hYaw','hPitch'])$(id).value=0;live.cmd={y:0,p:0,r:0};};
+function impulse(d){live.pulses.push({t0:live.t,T:0.15,d:d});live.pulses.push({t0:live.t+1.2,T:2,d:-d});}
+$('hitR').onclick=()=>impulse(11.25);$('hitL').onclick=()=>impulse(-11.25);
+/* click / drag on the cartoon places the finger */
+function cartoonPoint(ev){const cv=$('cartoon'),r=cv.getBoundingClientRect();const x=(ev.clientX-r.left)*720/r.width,y=(ev.clientY-r.top)*424/r.height;
+  return [Math.max(-40,Math.min(40,-(x-360)/6.5)),Math.max(-30,Math.min(30,-(y-182)/5))];}
+function setFinger(ev){if(!live.on){$('test').value='live';modeChange();run();}live.script=null;const p=cartoonPoint(ev);live.fx.th=p[0];live.fx.tv=p[1];}
+let dragging=false;
+$('cartoon').addEventListener('pointerdown',ev=>{dragging=true;$('cartoon').setPointerCapture(ev.pointerId);setFinger(ev);});
+$('cartoon').addEventListener('pointermove',ev=>{if(dragging)setFinger(ev);});
+$('cartoon').addEventListener('pointerup',()=>{dragging=false;});
+document.addEventListener('keydown',ev=>{if(!live.on||/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName))return;
+  const m={ArrowLeft:[30,0],ArrowRight:[-30,0],ArrowUp:[0,25],ArrowDown:[0,-25],' ':[0,0],'0':[0,0]}[ev.key];if(m){live.script=null;live.fx.th=m[0];live.fx.tv=m[1];ev.preventDefault();}});
+function modeChange(){const L=$('test').value==='live';$('liveCtl').style.display=L?'block':'none';$('params').style.display=L?'none':'flex';buildParams();}
+$('test').onchange=()=>{modeChange();run();};
+
+/* ---------- drawing ---------- */
+const D2R=Math.PI/180;
+function sizeCv(cv,lw,lh){const dpr=Math.min(3,window.devicePixelRatio||1),r=cv.getBoundingClientRect();
+  const cw=Math.max(60,r.width),ch=Math.max(60,r.height),pw=Math.round(cw*dpr),ph=Math.round(ch*dpr);
+  if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
+  const c=cv.getContext('2d'),W=lw||cw,H=lh||ch;c.setTransform(pw/W,0,0,ph/H,0,0);return {c,W,H};}
+function drawAll(){drawCartoon();drawTraces();}
+window.addEventListener('resize',()=>{try{drawAll();drawPath();}catch(e){}});
+function ellipsePath(c,cx,cy,rx,ry){c.beginPath();c.ellipse(cx,cy,rx,ry,0,0,2*Math.PI);}
+function lesColor(s){const r=Math.round(46+(192-46)*s),g=Math.round(139+(57-139)*s),b=Math.round(87+(43-87)*s);return 'rgb('+r+','+g+','+b+')';}
+function frame(){
+  if(live.on&&live.last){const r=live.last;return {hr:r.hr,hy:r.hy,hp:r.hp,R:{h:r.Rh,v:r.Rv,t:r.Rt},L:{h:r.Lh,v:r.Lv,t:r.Lt},th:r.th,tv:r.tv,vis:r.vis,t:r.t,svv:r.svv,vg:r.vg,dem:r.vgDem};}
+  if(!sim)return {hr:0,hy:0,hp:0,R:{h:0,v:0,t:0},L:{h:0,v:0,t:0},th:0,tv:0,vis:1,t:0,svv:0};
+  const i=Math.max(0,Math.min(sim.n-1,Math.round(pb.t/sim.dt)||0));
+  return {hr:sim.hr[i],hy:sim.hy[i],hp:sim.hp[i],R:{h:sim.Rh[i],v:sim.Rv[i],t:sim.Rt[i]},L:{h:sim.Lh[i],v:sim.Lv[i],t:sim.Lt[i]},th:sim.th[i],tv:sim.tv[i],vis:sim.vis[i],t:sim.t[i],svv:sim.svv[i],vg:sim.vg[i],dem:sim.vgDem[i]};
+}
+function drawEye(c,cx,cy,e,label){
+  const W=62,Hh=40;
+  c.save();c.translate(cx,cy);
+  // sclera
+  c.save();ellipsePath(c,0,0,W,Hh);c.fillStyle='#fff';c.fill();c.lineWidth=2;c.strokeStyle='#3a2f2a';c.stroke();c.clip();
+  // eyeball: iris centre offset (screen: patient right = screen left)
+  const ox=-Math.sin(e.h*D2R)*52, oy=-Math.sin(e.v*D2R)*40;
+  const sq=Math.cos(e.h*D2R)*0.2+0.8;
+  c.translate(ox,oy);
+  c.save();c.scale(sq,1);c.beginPath();c.arc(0,0,24,0,2*Math.PI);c.fillStyle='#4a7aa6';c.fill();c.lineWidth=1.5;c.strokeStyle='#1f3a52';c.stroke();
+  // iris texture rotates with torsion (canvas cw = -torsion)
+  c.rotate(-e.t*D2R);
+  c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=1;
+  for(let k=0;k<16;k++){const a=k*Math.PI/8;c.beginPath();c.moveTo(Math.cos(a)*10,Math.sin(a)*10);c.lineTo(Math.cos(a)*23,Math.sin(a)*23);c.stroke();}
+  c.fillStyle='#d62828';c.beginPath();c.arc(0,-19.5,3.3,0,2*Math.PI);c.fill();      // 12 o'clock limbal marker
+  c.fillStyle='#fff';c.beginPath();c.arc(0,19.5,2,0,2*Math.PI);c.fill();
+  c.restore();
+  c.save();c.scale(sq,1);c.beginPath();c.arc(0,0,10.5*(1-0.4*(e.n||0)),0,2*Math.PI);c.fillStyle='#0b0b0d';c.fill();c.restore();
+  c.fillStyle='rgba(255,255,255,.8)';c.beginPath();c.arc(-5,-6,3,0,2*Math.PI);c.fill();
+  c.restore();
+  // lids
+  c.lineWidth=3;c.strokeStyle='#3a2f2a';c.beginPath();c.ellipse(0,-6,W+4,Hh+10,0,Math.PI*1.04,Math.PI*1.96);c.stroke();
+  c.fillStyle='#6a4f40';c.font='600 13px system-ui';c.textAlign='center';c.fillText(label,0,Hh+22);
+  c.restore();
+}
+function drawFinger(c,x,y,full){
+  c.save();
+  if(full){c.globalAlpha=0.93;c.fillStyle='#e9b894';c.strokeStyle='#9a6a4b';c.lineWidth=1.6;
+    c.beginPath();c.moveTo(x-7,y+8);c.lineTo(x-7,y+120);c.lineTo(x+13,y+120);c.lineTo(x+13,y+8);c.arc(x+3,y+8,10,0,Math.PI,true);c.closePath();c.fill();c.stroke();
+    c.beginPath();c.moveTo(x-5,y+22);c.lineTo(x+11,y+22);c.moveTo(x-5,y+40);c.lineTo(x+11,y+40);c.strokeStyle='rgba(154,106,75,.5)';c.stroke();}
+  c.globalAlpha=1;c.fillStyle='#d62828';c.beginPath();c.arc(x+3,y-1,4.5,0,2*Math.PI);c.fill();c.strokeStyle='#fff';c.lineWidth=1;c.stroke();
+  c.restore();
+}
+function drawCartoon(){
+  const cv=$('cartoon'),{c,W,H}=sizeCv(cv,720,424);const f=frame();
+  c.clearRect(0,0,W,H);c.fillStyle='#fbfaf7';c.fillRect(0,0,W,H);
+  // room frame: gravity
+  c.strokeStyle='#9aa5ad';c.setLineDash([5,4]);c.lineWidth=1;c.beginPath();c.moveTo(W/2,10);c.lineTo(W/2,H-10);c.stroke();c.setLineDash([]);
+  c.fillStyle='#4b5563';c.font='13px system-ui';c.textAlign='left';c.fillText('gravity ↓',W/2+6,22);
+  c.beginPath();c.moveTo(W/2,34);c.lineTo(W/2-4,26);c.lineTo(W/2+4,26);c.closePath();c.fillStyle='#6b7380';c.fill();
+  // visual scene mini panel (top-left): target and the two eyes' gaze
+  const sx=14,sy=14,sw=230,sh=70;c.strokeStyle='#c9c4b8';c.strokeRect(sx,sy,sw,sh);c.fillStyle='#6b7380';c.textAlign='left';c.fillText('visual scene (space)',sx+4,sy+11);
+  const gx=(deg)=>sx+sw/2-deg/60*(sw/2-8), gy=(deg)=>sy+sh/2+8-deg/30*(sh/2-14);
+  if(f.vis){c.strokeStyle='#d62828';c.lineWidth=2;const x=gx(f.th),y=gy(f.tv);c.beginPath();c.moveTo(x-6,y);c.lineTo(x+6,y);c.moveTo(x,y-6);c.lineTo(x,y+6);c.stroke();}
+  c.lineWidth=1;
+  for(const [e,col] of [[f.R,'#1f6f8b'],[f.L,'#c47a00']]){const x=gx(f.hy+e.h),y=gy(f.hp+e.v);c.strokeStyle=col;c.beginPath();c.arc(x,y,5,0,2*Math.PI);c.stroke();}
+  c.fillStyle='#1f6f8b';c.fillText('● R eye gaze',sx,sy+sh+14);c.fillStyle='#c47a00';c.fillText('● L eye gaze',sx,sy+sh+28);c.fillStyle='#d62828';c.fillText('+ target',sx,sy+sh+42);
+  // head, rolled (examiner view: patient's right ear down => counter-clockwise on screen)
+  c.save();c.translate(W/2,210);c.rotate(-f.hr*D2R);
+  const yawS=Math.sin(f.hy*D2R), pitS=Math.sin(f.hp*D2R);
+  // neck / shoulders
+  c.fillStyle='#d8c3b0';c.fillRect(-30,120,60,50);
+  // ears with labyrinth indicators
+  const earY=10;
+  for(const [sd,x] of [['R',-140],['L',140]]){
+    const LQ=window.__quizLock?VM.blank():les;const sdis=Math.max(LQ.LAB[sd],LQ.VN[sd]);
+    c.fillStyle='#ecd2bd';c.strokeStyle='#8a6a58';c.lineWidth=2;ellipsePath(c,x+yawS*18,earY,16,30);c.fill();c.stroke();
+    c.strokeStyle=lesColor(Math.max(sdis,LQ.UTR[sd]));c.lineWidth=3;c.beginPath();c.arc(x+yawS*18,earY,7,0.3,5.4);c.stroke();
+    c.fillStyle='#4b5563';c.font='600 14px system-ui';c.textAlign='center';c.fillText(sd,x+yawS*18,earY+48);
+  }
+  // face
+  c.fillStyle='#f1dcc8';c.strokeStyle='#8a6a58';c.lineWidth=2.5;ellipsePath(c,yawS*18,-8,130,150);c.fill();c.stroke();
+  // hair
+  c.fillStyle='#5b4636';c.beginPath();c.ellipse(yawS*18,-90,128,60,0,Math.PI,2*Math.PI);c.fill();
+  // brows, nose, mouth shifted by yaw/pitch
+  const fx=yawS*40, fy=-pitS*30;
+  c.strokeStyle='#5b4636';c.lineWidth=4;c.beginPath();c.moveTo(-95+fx,-62+fy);c.lineTo(-30+fx,-68+fy);c.moveTo(30+fx,-68+fy);c.lineTo(95+fx,-62+fy);c.stroke();
+  c.strokeStyle='#a98a74';c.lineWidth=2.5;c.beginPath();c.moveTo(fx,-10+fy);c.lineTo(fx-8,40+fy);c.lineTo(fx+10,44+fy);c.stroke();
+  c.beginPath();c.arc(fx,78+fy,28,0.15*Math.PI,0.85*Math.PI);c.stroke();
+  const nn=Math.max(0,Math.min(1,(f.vg||0)/30));
+  drawEye(c,-72+fx,-28+fy,Object.assign({n:nn},f.R,{h:f.hy+f.R.h,v:f.hp+f.R.v}),'R eye');
+  drawEye(c,72+fx,-28+fy,Object.assign({n:nn},f.L,{h:f.hy+f.L.h,v:f.hp+f.L.v}),'L eye');
+  c.restore();
+  const near=(f.dem||0)>0.5, dcm=near?VM.IPD/2/Math.tan((f.dem*D2R)/2):0;
+  if(near){
+    const r=Math.max(5,Math.min(26,170/dcm)),ty=210+18;
+    c.save();c.setLineDash([3,4]);c.strokeStyle='rgba(214,40,40,.45)';c.lineWidth=1;
+    for(const ex of [-72,72]){c.beginPath();c.moveTo(W/2+ex,210-28);c.lineTo(W/2,ty);c.stroke();}
+    c.restore();
+    c.fillStyle='#e9b894';c.strokeStyle='#9a6a4b';c.lineWidth=1.6;c.beginPath();c.arc(W/2,ty,r,0,2*Math.PI);c.fill();c.stroke();
+    c.fillStyle='#d62828';c.beginPath();c.arc(W/2,ty,Math.max(2,r*0.28),0,2*Math.PI);c.fill();
+  } else if(f.vis){const fx=W/2-f.th*6.5,fy=210-28-f.tv*5;drawFinger(c,fx,fy,live.on);}
+  // readouts: dedicated strip below the picture (never over the face)
+  const SY=H-40;c.fillStyle='#f3f0e8';c.fillRect(0,SY,W,40);c.strokeStyle='#d8d3c6';c.beginPath();c.moveTo(0,SY);c.lineTo(W,SY);c.stroke();
+  c.fillStyle='#1d2430';c.font='13px ui-monospace,monospace';c.textAlign='left';
+  const rd=(e)=>'H'+e.h.toFixed(1).padStart(6)+' V'+e.v.toFixed(1).padStart(5)+' T'+e.t.toFixed(1).padStart(5);
+  c.fillText('R eye '+rd(f.R),14,SY+16);c.fillText('L eye '+rd(f.L),14,SY+32);
+  c.fillText('head roll '+f.hr.toFixed(1)+'°  yaw '+f.hy.toFixed(1)+'°',250,SY+16);
+  c.fillText('SVV error '+f.svv.toFixed(1)+'°',250,SY+32);
+    if(near){const brk=f.dem-f.vg>6;c.fillStyle=brk?'#c0392b':'#1d2430';c.fillText('near '+dcm.toFixed(1)+' cm  vergence '+f.vg.toFixed(0)+'/'+f.dem.toFixed(0)+'°',460,SY+32);
+    if(brk){c.font='bold 12px system-ui';c.fillText('BREAK → diplopia',480,SY+16);}}
+  else if(live.on&&live.npc!=null){c.fillStyle='#7b3fa0';c.fillText('last NPC (break) ≈ '+live.npc.toFixed(1)+' cm',460,SY+32);}
+  if(live.on){c.fillStyle='#c0392b';c.font='bold 12px system-ui';c.fillText('● LIVE',W-70,18);}
+  $('tlabel').textContent=live.on?'LIVE  t = '+f.t.toFixed(1)+' s':'t = '+f.t.toFixed(2)+' s'+(sim?'   ('+sim.ms.toFixed(0)+' ms to simulate)':'');
+}
+function strip(c,x,y,w,h,O,series,label,unit,opt){
+  opt=opt||{};
+  c.save();c.translate(x,y);c.strokeStyle='#dcd8ce';c.strokeRect(0,0,w,h);
+  let lo=opt.lo,hi=opt.hi;
+  if(lo==null){lo=1e9;hi=-1e9;for(const s of series){const a=s.d;for(let i=0;i<O.n;i+=4){const v=a[i];if(v<lo)lo=v;if(v>hi)hi=v;}}
+    const span=Math.max(hi-lo,opt.minSpan||4);const mid=(hi+lo)/2;lo=mid-span*0.55;hi=mid+span*0.55;}
+  const X=t=>t/(O.n*O.dt)*w, Y=v=>h-(v-lo)/(hi-lo)*h;
+  if(lo<0&&hi>0){c.strokeStyle='#eee';c.beginPath();c.moveTo(0,Y(0));c.lineTo(w,Y(0));c.stroke();}
+  const step=Math.max(1,Math.floor(O.n/(w*1.5)));
+  for(const s of series){c.strokeStyle=s.c;c.lineWidth=s.lw||1.2;c.setLineDash(s.dash||[]);c.beginPath();
+    for(let i=0;i<O.n;i+=step){let mn=s.d[i],mx=mn;for(let k=1;k<step&&i+k<O.n;k++){const v=s.d[i+k];if(v<mn)mn=v;if(v>mx)mx=v;}
+      const px=X(O.t[i]);if(i===0)c.moveTo(px,Y(mn));else c.lineTo(px,Y(mn));if(step>1)c.lineTo(px,Y(mx));}
+    c.stroke();}
+  c.setLineDash([]);
+  const cx=X(pb.t);c.strokeStyle='rgba(214,40,40,.6)';c.beginPath();c.moveTo(cx,0);c.lineTo(cx,h);c.stroke();
+  let fs=12;c.fillStyle='#3a4452';c.font=fs+'px system-ui';while(c.measureText(label).width>w-70&&fs>8.5){fs-=0.5;c.font=fs+'px system-ui';}c.textAlign='left';c.fillText(label,4,fs+1);
+  c.font='11.5px system-ui';c.textAlign='right';c.fillText(hi.toFixed(0)+unit,w-3,12);c.fillText(lo.toFixed(0)+unit,w-3,h-4);
+  c.restore();
+}
+function drawTraces(){
+  const cv=$('traces'),{c,W,H}=sizeCv(cv);c.clearRect(0,0,W,H);c.fillStyle='#fbfaf7';c.fillRect(0,0,W,H);
+  const O=live.on&&live.eng?liveView():sim;
+  if(!O||!O.n){c.fillStyle='#6b7380';c.font='13px system-ui';c.fillText('Choose a test and press Run.',20,30);return;}
+  const O_=O;
+  const R='#1f6f8b',L='#c47a00',Hd='#7b8794';
+  const gazeT=new Float32Array(O.n);for(let i=0;i<O.n;i++)gazeT[i]=O.th[i];
+  const hs=new Float32Array(O.n);for(let i=0;i<O.n;i++)hs[i]=O.hy[i];
+  const sh=W<520,avail=H-5*4-34-16,w=W-8,h1=avail*0.30,h2=avail*0.19,h3=avail*0.19,h4=avail*0.32;let y=4;
+  const hasT=O.vis.some?Array.prototype.some.call(O.vis,v=>v):1;
+  const hser=[{d:O.Rh,c:R},{d:O.Lh,c:L}];
+  if(O.test==='hit'||O.test==='sine'||O.test==='step')hser.push({d:hs,c:Hd,dash:[4,3]});
+  else if(hasT)hser.push({d:gazeT,c:Hd,dash:[4,3]});
+  strip(c,4,y,w,h1,O,hser,'Horizontal eye position (° ; R eye blue, L eye orange; dashed = '+((O.test==='hit'||O.test==='sine'||O.test==='step')?'head':'target')+')','°',{minSpan:6});y+=h1+4;
+  strip(c,4,y,w,h2,O,[{d:O.Rv,c:R},{d:O.Lv,c:L}],'Vertical eye position (°) — vertical separation = skew','°',{minSpan:3});y+=h2+4;
+  strip(c,4,y,w,h3,O,[{d:O.Rt,c:R},{d:O.Lt,c:L}],'Torsion (° ; + = toward patient\'s right ear)','°',{minSpan:4});y+=h3+4;
+  const ser=[{d:O.sh,c:'#2e8b57'}];
+  if(O.test==='hit'||O.test==='sine'||O.test==='step'||O.test==='live'){const hv=new Float32Array(O.n);for(let i=0;i<O.n;i++)hv[i]=O.hyv[i];ser.push({d:hv,c:Hd,dash:[4,3]});}
+  strip(c,4,y,w,h4,O,ser,'Slow-phase (smooth) horizontal velocity command (°/s)'+((O.test==='hit'||O.test==='sine'||O.test==='step'||O.test==='live')?' ; dashed = head velocity':''),'',{minSpan:10});y+=h4+4;
+  // quick-phase / saccade ticks
+  {const items=[['▲▼ saccades:','#3a4452'],['quick phase','#2e8b57'],['refixation','#c0392b'],['INO beat','#7b3fa0'],['flutter/opsoclonus','#e08a00'],['square-wave jerk','#2a6fb0']];let f2=11;c.font=f2+'px system-ui';c.textAlign='left';const tw=()=>items.reduce((s,it)=>s+c.measureText(it[0]).width+10,0);while(tw()>W-14&&f2>7){f2-=0.5;c.font=f2+'px system-ui';}let x=8;for(const it of items){c.fillStyle=it[1];c.fillText(it[0],x,y+10);x+=c.measureText(it[0]).width+10;}}
+  for(const s of O.sacs){const x=4+s.t/(O.n*O.dt)*w;c.fillStyle=s.kind==='qp'?'#2e8b57':s.kind==='dn'?'#7b3fa0':(s.kind==='op'||s.kind==='fl')?'#e08a00':s.kind==='swj'?'#2a6fb0':'#c0392b';const up=s.Ah>=0;c.beginPath();if(up){c.moveTo(x,y+14);c.lineTo(x-3,y+22);c.lineTo(x+3,y+22);}else{c.moveTo(x,y+24);c.lineTo(x-3,y+16);c.lineTo(x+3,y+16);}c.fill();}
+  c.font='11.5px system-ui';c.fillStyle='#4b5563';c.textAlign='right';c.fillText('0',10,H-4);c.fillText(O.test==='live'?'now (last '+(O.n*O.dt).toFixed(0)+' s)':(O.n*O.dt).toFixed(0)+' s',W-6,H-4);
+}
+
+/* ---------- pathway diagram ---------- */
+const NODES=[ // key, label, x, y, side(R/L/C)
+ ['MFC','MFC (SEF/ACC)',280,22,'C'],
+ ['PIVC','PIVC',70,58,'R'],['PIVC','PIVC',490,58,'L'],['FEF','FEF',170,58,'R'],['FEF','FEF',390,58,'L'],['BG','Basal ganglia',280,58,'C'],
+ ['THAL','Thalamus',70,94,'R'],['THAL','Thalamus',490,94,'L'],['PEF','PEF / LIP',170,94,'R'],['PEF','PEF / LIP',390,94,'L'],
+ ['INC','INC',70,130,'R'],['INC','INC',490,130,'L'],['SC','Sup. coll.',170,130,'R'],['SC','Sup. coll.',390,130,'L'],['PC','Post. comm.',280,130,'C'],
+ ['MLFM','MLF midbrain',70,166,'R'],['MLFM','MLF midbrain',490,166,'L'],['MLF','MLF pons',70,202,'R'],['MLF','MLF pons',490,202,'L'],['RIMLF','riMLF',170,202,'R'],['RIMLF','riMLF',390,202,'L'],['OPN','Omnipause',280,202,'C'],
+ ['VI','VI nucleus',70,238,'R'],['VI','VI nucleus',490,238,'L'],['PPRF','PPRF',170,238,'R'],['PPRF','PPRF',390,238,'L'],['NI','NPH / MVN',280,238,'C'],
+ ['VN','Vest. nuc.',70,274,'R'],['VN','Vest. nuc.',490,274,'L'],
+ ['FLOC','Flocculus',70,310,'R'],['FLOC','Flocculus',490,310,'L'],['FAS','Fastigial',170,310,'R'],['FAS','Fastigial',390,310,'L'],['NOD','Nodulus',280,310,'C'],
+ ['LAB','Labyrinth',70,366,'R'],['LAB','Labyrinth',490,366,'L'],['UTR','Utricle',70,402,'R'],['UTR','Utricle',490,402,'L']];
+const EDGE_DEF=[ // [keyA,sideA,keyB,sideB]; 'S' = same side in a pair, 'X' = opposite side
+ ['LAB','S','VN'],['UTR','S','VN'],['VN','S','FLOC'],['VN','S','FAS'],['VN','S','MLF'],['VN','S','VI'],['VI','S','PPRF'],['MLF','S','MLFM'],['MLFM','S','INC'],['INC','S','THAL'],['THAL','S','PIVC'],
+['FEF','S','SC'],['PEF','S','SC'],['SC','X','PPRF'],['SC','S','RIMLF'],['RIMLF','S','INC'],['FEF','S','MFC'],['PIVC','S','MFC'],['BG','FEF'],['BG','SC'],
+ ['OPN','PPRF'],['OPN','RIMLF'],['NI','VN'],['PC','INC'],['NOD','VN'],['FLOC','NI'],['PEF','FEF']];
+const EDGES=[];
+(function(){const f=(k,sd)=>NODES.findIndex(n=>n[0]===k&&n[4]===sd);
+  for(const e of EDGE_DEF){
+    if(e.length===3){const [A,m,B]=e;for(const sd of ['R','L']){const o=sd==='R'?'L':'R';const x=f(A,sd),y=f(B,m==='S'?sd:o);if(x>=0&&y>=0)EDGES.push([x,y]);}}
+    else{const [A,B]=e;const sa=NODES.filter(n=>n[0]===A),sb=NODES.filter(n=>n[0]===B);
+      for(const na of sa)for(const nb of sb){if(na[4]==='C'||nb[4]==='C'||na[4]===nb[4])EDGES.push([NODES.indexOf(na),NODES.indexOf(nb)]);}}}})();
+function nodeSev(n){if(window.__quizLock)return 0;const k=n[0],sd=n[4];if(sd==='C'){return Math.max(les[k].L,les[k].R);}return les[k][sd];}
+function drawPath(){
+  const cv=$('path');if(!cv)return;const {c}=sizeCv(cv,560,446);c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);c.restore();c.save();c.translate(PV.x,PV.y);c.scale(PV.s,PV.s);
+  c.strokeStyle='#cfd5da';c.lineWidth=1.5;
+  for(const [a,b] of EDGES){c.beginPath();c.moveTo(NODES[a][2],NODES[a][3]);c.lineTo(NODES[b][2],NODES[b][3]);c.stroke();}
+  c.font='600 12.5px system-ui';c.textAlign='center';
+  for(const n of NODES){const s=nodeSev(n);const x=n[2],y=n[3];
+    c.fillStyle=lesColor(s);c.globalAlpha=0.18+0.82*Math.max(s,0.25);c.beginPath();c.roundRect?c.roundRect(x-48,y-13,96,26,7):c.rect(x-48,y-13,96,26);c.fill();c.globalAlpha=1;
+    c.strokeStyle=s>0?'#7a1f16':'#7aa890';c.lineWidth=s>0?2:1;c.stroke();
+    c.fillStyle='#10202a';c.fillText((n[4]==='C'?'':n[4]+' ')+n[1]+(s>0?'  '+Math.round(s*100)+'%':''),x,y+4);}
+  c.fillStyle='#4b5563';c.font='12px system-ui';c.textAlign='left';c.fillText('R (screen left)',6,12);c.textAlign='right';c.fillText('L',554,10);
+  c.restore();
+}
+const PV={s:1,x:0,y:0};
+function pathPt(ev){const r=$('path').getBoundingClientRect();return [(ev.clientX-r.left)*560/r.width,(ev.clientY-r.top)*446/r.height];}
+function pathZoom(f,cx,cy){const ns=Math.max(0.6,Math.min(4,PV.s*f)),k=ns/PV.s;PV.x=cx-(cx-PV.x)*k;PV.y=cy-(cy-PV.y)*k;PV.s=ns;drawPath();}
+for(const b of document.querySelectorAll('#p-path .zbar button'))b.onclick=()=>{const z=b.dataset.z;if(z==='reset'){PV.s=1;PV.x=0;PV.y=0;drawPath();}else pathZoom(z==='in'?1.3:1/1.3,280,205);};
+$('path').addEventListener('wheel',ev=>{ev.preventDefault();const p=pathPt(ev);pathZoom(ev.deltaY<0?1.15:1/1.15,p[0],p[1]);},{passive:false});
+{const ptr=new Map();let moved=0,last=null,pd0=0;
+ $('path').addEventListener('pointerdown',ev=>{$('path').setPointerCapture(ev.pointerId);ptr.set(ev.pointerId,pathPt(ev));moved=0;last=pathPt(ev);if(ptr.size===2){const [p,q]=[...ptr.values()];pd0=Math.hypot(p[0]-q[0],p[1]-q[1]);}});
+ $('path').addEventListener('pointermove',ev=>{if(!ptr.has(ev.pointerId))return;const p=pathPt(ev);ptr.set(ev.pointerId,p);
+   if(ptr.size===2){const [u,v]=[...ptr.values()],d=Math.hypot(u[0]-v[0],u[1]-v[1]);if(pd0>0){pathZoom(d/pd0,(u[0]+v[0])/2,(u[1]+v[1])/2);}pd0=d;moved=99;return;}
+   const dx=p[0]-last[0],dy=p[1]-last[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>6){PV.x+=dx;PV.y+=dy;drawPath();}last=p;});
+ const up=ev=>{const was=ptr.size;ptr.delete(ev.pointerId);if(was===1&&moved<=6){const q=pathPt(ev),x=(q[0]-PV.x)/PV.s,y=(q[1]-PV.y)/PV.s;
+   for(const n of NODES){if(Math.abs(x-n[2])<48&&Math.abs(y-n[3])<13){const k=n[0],sd=n[4];const cur=nodeSev(n);const v=cur>0?0:1;if(sd==='C'){les[k].L=v;les[k].R=v;}else les[k][sd]=v;syncUI();return;}}}};
+ $('path').addEventListener('pointerup',up);$('path').addEventListener('pointercancel',ev=>ptr.delete(ev.pointerId));}
+
+/* ---------- exam ---------- */
+let healthyRef=null;
+function f1(x,d){return (x==null||!isFinite(x))?'–':x.toFixed(d==null?1:d);}
+function dirTxt(v,pos,neg){return v>0?pos:neg;}
+function runExam(){
+  $('examOut').textContent='computing…';
+  setTimeout(()=>{
+    const o=opts();const X=VM.exam(les,o);if(!healthyRef)healthyRef=VM.exam(VM.blank(),{});const H=healthyRef;
+    const rows=[];const R=(name,v,h,fmt,abn)=>rows.push('<tr><td>'+name+'</td><td class="n '+(abn?'abn':'nrm')+'">'+fmt(v)+'</td><td class="n">'+fmt(h)+'</td></tr>');
+    const d1=x=>f1(x,1),d2=x=>f1(x,2);
+    R('Spont. SPV H (°/s, + = toward R)',X.snH,H.snH,d1,Math.abs(X.snH)>1);
+    R('Spont. SPV V (° /s, + = up)',X.snV,H.snV,d1,Math.abs(X.snV)>1);
+    R('Spont. SPV torsion (°/s, + = R ear)',X.snT,H.snT,d1,Math.abs(X.snT)>1);
+    R('Quick-phase rate in dark (/s)',X.qpRate,H.qpRate,d1,X.qpRate>0.3);
+    R('Fixation suppression (%)',X.fixSupp,H.fixSupp,d1,false);
+    R('Ocular counter-roll at 30° tilt (°)',X.ocr,H.ocr,d1,Math.abs(X.ocr-H.ocr)>1.5);
+    R('Static torsion, upright (°)',X.ocr0,H.ocr0,d1,Math.abs(X.ocr0)>1);
+    R('Skew deviation R–L, upright (°)',X.skew0,H.skew0,d1,Math.abs(X.skew0)>0.8);
+    R('SVV error, upright (°, + = tilt to R)',X.svv0,H.svv0,d1,Math.abs(X.svv0)>2.5);
+    R('HIT gain toward R',X.hit.R.g,H.hit.R.g,d2,X.hit.R.g<0.8);
+    R('HIT gain toward L',X.hit.L.g,H.hit.L.g,d2,X.hit.L.g<0.8);
+    R('Adduction/abduction peak-vel ratio (R-ward)',X.sac.R.pL/X.sac.R.pR,H.sac.R.pL/H.sac.R.pR,d2,X.sac.R.pL/X.sac.R.pR<0.8);
+    R('Adduction/abduction peak-vel ratio (L-ward)',X.sac.L.pR/X.sac.L.pL,H.sac.L.pR/H.sac.L.pL,d2,X.sac.L.pR/X.sac.L.pL<0.8);
+    {const ms=v=>isFinite(v)?(v*1000).toFixed(0):'–';
+     R('Saccade latency toward R (ms)',X.latR,H.latR,v=>ms(v),X.latR-H.latR>0.05);R('  … toward L (ms)',X.latL,H.latL,v=>ms(v),X.latL-H.latL>0.05);
+     R('Saccade gain (first saccade) toward R',X.gainR,H.gainR,d2,X.gainR<0.8);R('  … toward L',X.gainL,H.gainL,d2,X.gainL<0.8);
+     R('Peak velocity, rightward saccade (°/s)',X.sac.R.pR,H.sac.R.pR,v=>f1(v,0),X.sac.R.pR<0.7*H.sac.R.pR);R('Peak velocity, leftward saccade (°/s)',X.sac.L.pR,H.sac.L.pR,v=>f1(v,0),X.sac.L.pR<0.7*H.sac.L.pR);
+     R('Vertical saccade peak velocity up (°/s)',X.vs.pU,H.vs.pU,v=>f1(v,0),X.vs.pU<0.7*H.vs.pU);R('  … down (°/s)',X.vs.pD,H.vs.pD,v=>f1(v,0),X.vs.pD<0.7*H.vs.pD);
+     R('Maximum upward gaze (° of 25 asked)',X.vs.maxUp,H.vs.maxUp,v=>f1(v,0),X.vs.maxUp<20);
+     R('Memory-guided latency toward R (ms)',X.mem.R.lat,H.mem.R.lat,v=>ms(v),X.mem.R.lat-H.mem.R.lat>0.06);R('  … toward L (ms)',X.mem.L.lat,H.mem.L.lat,v=>ms(v),X.mem.L.lat-H.mem.L.lat>0.06);
+     R('Memory-guided gain toward R',X.mem.R.gain,H.mem.R.gain,d2,X.mem.R.gain<0.8);R('  … toward L',X.mem.L.gain,H.mem.L.gain,d2,X.mem.L.gain<0.8);
+     R('Antisaccade error rate (%)',X.antiErr,H.antiErr,v=>f1(v,0),X.antiErr>20);}
+    R('Near point of convergence (cm; normal ≤ ~10)',X.npc,H.npc,v=>f1(v,1),X.npc>10.5);
+    R('Convergence R eye / L eye (°, target 4.4)',X.convR,H.convR,v=>f1(v,1),Math.min(X.convR,X.convL)<3.5);
+    R('Gaze-evoked corrective saccades (/s)',(X.gazeR+X.gazeL)/2,(H.gazeR+H.gazeL)/2,d1,(X.gazeR+X.gazeL)/2>1);
+    R('VOR time constant (s)',X.tauVOR,H.tauVOR,d1,X.tauVOR<14);
+    R('Sinusoidal VOR gain 0.2 Hz',X.vorGain,H.vorGain,d2,Math.abs(X.vorGain-H.vorGain)>0.15);
+    R('Smooth-pursuit gain',X.pursuitGain,H.pursuitGain,d2,X.pursuitGain<0.7);
+    const F=[];
+    if(X.snMag>1.5||Math.abs(X.snT)>1.5){const parts=[];
+      if(Math.abs(X.snH)>1)parts.push('horizontal (slow phase toward '+dirTxt(X.snH,'R','L')+')');
+      if(Math.abs(X.snV)>1)parts.push('vertical ('+(X.snV>0?'downbeat':'upbeat')+')');
+      if(Math.abs(X.snT)>1)parts.push('torsional (slow phase toward '+dirTxt(X.snT,'R','L')+' ear)');
+      F.push('<b>Spontaneous nystagmus</b> in darkness: '+parts.join(' + ')+'; beats '+(X.qpRate>0?X.qpRate.toFixed(1)+'/s':'')+(isFinite(X.fixSupp)?'; fixation suppresses horizontal–vertical drift by '+X.fixSupp.toFixed(0)+' %'+(X.fixSupp<40?' (<b>poor suppression → central/floccular</b>)':' (suppresses → peripheral-like)'):'')+'.');}
+    const lowH=Math.min(X.hit.R.g,X.hit.L.g);
+    if(lowH<0.8)F.push('<b>Head-impulse test abnormal</b> toward '+(X.hit.R.g<X.hit.L.g?'R':'L')+' (gain '+lowH.toFixed(2)+') with '+(X.hit.R.g<X.hit.L.g?X.hit.R.catchup:X.hit.L.catchup)+' catch-up saccade(s) → unilateral '+(X.hit.R.g<X.hit.L.g?'R':'L')+' peripheral/nuclear canal-VOR deficit'+(X.hit.R.g<0.8&&X.hit.L.g<0.8?' (bilateral)':'')+'.');
+    const ratR=X.sac.R.pL/X.sac.R.pR,ratL=X.sac.L.pR/X.sac.L.pL;
+    if(ratR<0.7||ratL<0.7){const side=ratR<ratL?'L':'R',bil=ratR<0.7&&ratL<0.7;const cv=side==='L'?X.convL:X.convR,cvH=side==='L'?H.convL:H.convR,cvOther=side==='L'?X.convR:X.convL;
+      const lost=cv<0.5*cvH,midb=lost||(X.vgMax<0.6*H.vgMax);
+      F.push('<b>'+(bil?'Bilateral internuclear ophthalmoplegia':'Internuclear ophthalmoplegia')+'</b>: slowed/limited adduction of the '+(bil?'both eyes':side+' eye')+', abducting-eye overshoot/nystagmus. <b>Convergence '+(midb?'LOST ('+(bil?'both eyes':'the '+side+' eye')+' does not adduct on near effort) → anterior INO: '+(bil?'bilateral midbrain MLF (WEBINO)':side+' midbrain MLF, near the oculomotor nucleus')+'.':'PRESERVED → posterior INO: '+(bil?'bilateral':side)+' pontine MLF.')+'</b> (pons vs midbrain is decided by convergence).');}
+    {const dl=(s)=>X['lat'+s]-H['lat'+s];
+     for(const dir of ['R','L']){const opp=dir==='R'?'L':'R',dd=dl(dir),gg=X['gain'+dir];
+      if(dd>0.05||gg<0.85){const bits=[];if(dd>0.05)bits.push('latency +'+(dd*1000).toFixed(0)+' ms');if(gg<0.85)bits.push('gain '+gg.toFixed(2));
+        if(gg<0.2)F.push('<b>Saccades toward the '+dir+' absent</b> ('+bits.join(', ')+') while the VOR stays normal → ipsilateral ('+dir+') PPRF / abducens saccade generator.');
+        else F.push('<b>Delayed / hypometric visually-guided saccades toward the '+dir+'</b> ('+bits.join(', ')+') → contralateral ('+opp+') hemisphere: parietal eye field (latency, hypometria) or superior colliculus (also slowed) ± frontal eye field.');}}
+     const pr=X.sac.R.pR/H.sac.R.pR,pl=X.sac.L.pR/H.sac.L.pR;
+     if(pr<0.7&&pl<0.7)F.push('<b>Slow saccades in both directions</b> (velocity '+(100*Math.min(pr,pl)).toFixed(0)+' % of normal)'+' → omnipause/pontine burst dysfunction or a diffuse brainstem disorder.');
+     else if(Math.abs(X.latR-H.latR)<0.05&&Math.abs(X.latL-H.latL)<0.05&&(pl<0.7||pr<0.7)&&X.gainR>0.2&&X.gainL>0.2)F.push('<b>Unilateral slowing of horizontal saccades toward the '+(pl<pr?'L':'R')+'</b> → contralateral ('+(pl<pr?'R':'L')+') superior colliculus or brainstem burst pathway.');
+     const vr=Math.min(X.vs.pU/H.vs.pU,X.vs.pD/H.vs.pD);
+     if(vr<0.7&&!(X.vs.maxUp<20&&X.vs.pD/H.vs.pD>0.8))F.push('<b>Slowed vertical saccades</b> (up '+(100*X.vs.pU/H.vs.pU).toFixed(0)+' %, down '+(100*X.vs.pD/H.vs.pD).toFixed(0)+' %) with horizontal saccades '+(pr>0.8&&pl>0.8?'spared':'also affected')+' → bilateral riMLF (rostral midbrain); unilateral lesions cause only mild slowing and torsional quick-phase loss.');
+     if(X.vs.maxUp<20)F.push('<b>Limited upgaze</b> (reaches '+X.vs.maxUp.toFixed(0)+'° of 25° asked) with saccade velocity '+(X.vs.pU/H.vs.pU>0.8?'preserved':'reduced')+(X.vorUp<0.75*H.vorUp?'; upward VOR drive reduced to '+(100*X.vorUp/H.vorUp).toFixed(0)+' % while downward is '+(100*X.vorDown/H.vorDown).toFixed(0)+' %':'')+' → posterior commissure / dorsal midbrain (Parinaud syndrome); real patients also show convergence–retraction nystagmus and light–near dissociation (not modelled).');
+     const ml=Math.max(X.mem.R.lat-H.mem.R.lat,X.mem.L.lat-H.mem.L.lat),mg=Math.min(X.mem.R.gain,X.mem.L.gain);
+     if((ml>0.06||mg<0.8)&&!F.some(s=>/visually-guided|absent/.test(s)))F.push('<b>Impaired memory-guided saccades</b> (latency +'+(ml*1000).toFixed(0)+' ms, minimum gain '+mg.toFixed(2)+') with intact reflexive saccades → frontal eye field (contralateral to the affected direction).');
+     else if(ml>0.06||mg<0.8)F.push('Memory-guided saccades are also impaired, as expected from the same lesion (latency +'+(ml*1000).toFixed(0)+' ms, gain '+mg.toFixed(2)+').');
+     if(X.antiErr>20)F.push('<b>Antisaccade errors</b> ('+X.antiErr.toFixed(0)+' % of trials look at the stimulus first, normal '+H.antiErr.toFixed(0)+' %) → failed voluntary inhibition: medial/dorsolateral frontal cortex (SEF/ACC), FEF or basal ganglia.');
+    }
+    if(X.npc>10.5)F.push('<b>Convergence insufficiency</b>: near point receded to ≈'+X.npc.toFixed(0)+' cm (healthy ≈'+H.npc.toFixed(0)+' cm), maximum vergence '+X.vgMax.toFixed(0)+'° → midbrain (vergence/INC region), basal ganglia or bilateral MLF (WEBINO); a unilateral INO spares convergence.');
+    if(Math.abs(X.skew0)>0.8||Math.abs(X.ocr0)>1.5||Math.abs(X.svv0)>2.5){
+      const dir=X.svv0>0||X.ocr0>0?'R':'L';const lowEye=X.skew0<0?'R':X.skew0>0?'L':'–';
+      F.push('<b>Ocular tilt reaction / verticality</b>: SVV '+f1(X.svv0)+'° ('+dirTxt(X.svv0,'toward R','toward L')+'), torsion '+f1(X.ocr0)+'°, skew R–L '+f1(X.skew0)+'° (lower eye: '+lowEye+') → '+(dirTxt(X.svv0,'R','L'))+'-versive tilt reaction; ipsiversive = lesion at/below the pontomedullary crossing, contraversive = pontomesencephalic/thalamic/cortical.');}
+    if((X.gazeR+X.gazeL)/2>1.5)F.push('<b>Gaze-evoked nystagmus</b> ('+((X.gazeR+X.gazeL)/2).toFixed(1)+' corrective saccades/s at ±30°) → leaky neural integrator (NPH/MVN) or flocculus.');
+    {const sz=(les.PIVCs?les.PIVCs.R-les.PIVCs.L:0),ict=Math.max(les.PIVCs?les.PIVCs.R:0,les.PIVCs?les.PIVCs.L:0);
+     if(ict>0.2)F.push('<b>Ictal (irritative) PIVC activity</b>: '+(Math.abs(sz)>0.05?'horizontal-torsional nystagmus with slow phase toward the '+(sz>0?'R':'L')+' (focus side), fast phase to the '+(sz>0?'L':'R')+' (contralateral to focus)':'bilateral foci cancel in net horizontal drift')+'; persists but is partly suppressed by fixation. Cortical (not peripheral) origin is suggested by the absence of canal or otolith loss and by paroxysmal onset in real patients.');}
+    if(X.opRate>1)F.push(X.opKinds==='op'?'<b>Opsoclonus</b>: continuous multidirectional conjugate saccades without intersaccadic interval ('+X.opRate.toFixed(0)+'/s, persisting with fixation and in the dark; '+(100*X.opVertFrac).toFixed(0)+' % with a prominent vertical component) → disinhibited burst generators: omnipause neurons / brainstem–cerebellar (paraneoplastic, post-infectious).':'<b>Ocular flutter</b>: horizontal back-to-back saccades ('+X.opRate.toFixed(0)+'/s) without a pause → partial omnipause/burst-generator disinhibition (progresses to opsoclonus when more severe).');
+    if(X.swjRate>0.1)F.push('<b>Square-wave jerks</b> ('+X.swjRate.toFixed(1)+'/s) during fixation → basal ganglia / superior colliculus disinhibition (Parkinsonian syndromes, PSP) or cerebellum.');
+    if(X.rangeR<12||X.rangeL<12){const sd=X.rangeR<X.rangeL?'R':'L',opp=sd==='R'?'L':'R',rg=Math.min(X.rangeR,X.rangeL),vorOk=Math.min(X.hit[opp].gR,X.hit[opp].gL)>0.6;F.push('<b>Horizontal gaze palsy toward the '+sd+'</b> (maximum '+sd+' gaze '+rg.toFixed(0)+'° of 20° asked) with the VOR '+(vorOk?'preserved → ipsilateral PPRF (saccade generator); a doll\'s-head manoeuvre moves the eyes':'also lost → ipsilateral abducens nucleus')+'.');}
+    if(X.tauVOR>30)F.push('<b>Prolonged VOR time constant</b> ('+X.tauVOR.toFixed(0)+' s vs '+H.tauVOR.toFixed(0)+' s) → loss of velocity-storage inhibition and gravity dumping (nodulus/uvula).');
+    if(X.tauVOR<14)F.push('<b>Shortened VOR time constant</b> ('+X.tauVOR.toFixed(1)+' s vs '+H.tauVOR.toFixed(1)+' s) → reduced velocity storage (e.g. vestibular commissural or nuclear disease).');
+    if(X.pursuitGain<0.7)F.push('<b>Impaired smooth pursuit</b> (gain '+X.pursuitGain.toFixed(2)+') with catch-up saccades → flocculus/paraflocculus.');
+    if(X.sacExtra>8&&X.snMag<1.5&&(X.gazeR+X.gazeL)<1.5)F.push('<b>Saccadic dysmetria / extra corrective saccades</b> ('+X.sacExtra+' extra) → fastigial / vermis or basal ganglia.');
+    if(X.opRate>2){const keep=/Opsoclonus|flutter|Slow saccades|Head-impulse|VOR time constant|Spontaneous nystagmus|Internuclear/;for(let i=F.length-1;i>=0;i--)if(!keep.test(F[i]))F.splice(i,1);
+      F.push('<span style="color:#7a5200">Latency, gain, pursuit, upgaze and tilt measures are not interpretable while continuous saccadic intrusions are present, so those findings are withheld.</span>');}
+    if(!F.length)F.push('No abnormal oculomotor or vestibular sign in this battery (a lesion may be silent in these tests, e.g. cortical/frontal lesions: use the SVV·HGF tab).');
+    $('examOut').innerHTML=(window.__quizLock?'<div class="note" style="color:#7a5200">Interpretation hidden during the quiz question: read the measures below yourself (red = outside the healthy range).</div>':'<ul class="find">'+F.map(s=>'<li>'+s+'</li>').join('')+'</ul>')+'<table><tr><th>Measure</th><th>Model</th><th>Healthy</th></tr>'+rows.join('')+'</table><div class="note">Red = flagged abnormal. HIT gain here is the vestibular-drive gain over the impulse (not contaminated by spontaneous beats).</div>';
+  },30);
+}
+$('runExam').onclick=runExam;
+
+/* ---------- SVV · HGF ---------- */
+function plotSVV(r){
+  const cv=$('svvc'),c=cv.getContext('2d'),W=cv.width;c.clearRect(0,0,W,cv.height);c.fillStyle='#fbfaf7';c.fillRect(0,0,W,cv.height);
+  const N=r.seq.x.length;const X=k=>6+k/(N-1)*(W-12);
+  const panel=(y,h,label,series,lo,hi)=>{
+    c.strokeStyle='#dcd8ce';c.strokeRect(6,y,W-12,h);c.fillStyle='#3a4452';c.font='12px system-ui';c.textAlign='left';c.fillText(label,10,y+11);
+    const Y=v=>y+h-(v-lo)/(hi-lo)*h;
+    if(lo<0&&hi>0){c.strokeStyle='#eee';c.beginPath();c.moveTo(6,Y(0));c.lineTo(W-6,Y(0));c.stroke();}
+    for(const s of series){c.strokeStyle=s.c;c.lineWidth=s.lw||1.3;c.setLineDash(s.dash||[]);c.beginPath();
+      if(s.dots){c.fillStyle=s.c;for(let k=0;k<N;k++){c.fillRect(X(k)-1,Y(s.d[k])-1,2,2);}}
+      else{for(let k=0;k<N;k++){const px=X(k),py=Y(s.d[k]);if(k===0)c.moveTo(px,py);else c.lineTo(px,py);}c.stroke();}}
+    c.setLineDash([]);c.textAlign='right';c.fillText(hi.toFixed(0),W-9,y+11);c.fillText(lo.toFixed(0),W-9,y+h-3);
+    // block boundaries
+    c.strokeStyle='rgba(0,0,0,.12)';for(const kb of [50,130]){c.beginPath();c.moveTo(X(kb),y);c.lineTo(X(kb),y+h);c.stroke();}
+  };
+  const rep=r.rep;
+  panel(4,150,'Tilt °: truth (grey) · input (dots) · percept μ₁ (blue)',[{d:r.seq.x,c:'#7b8794',lw:2},{d:r.u,c:'#b7c0c8',dots:true},{d:rep,c:'#1f6f8b',lw:1.8}],-22,22);
+  panel(160,80,'Level 2: volatility belief μ₂',[{d:r.R.mu2,c:'#8e44ad',lw:1.8}],-2,Math.max(6,Math.ceil(Math.max(...r.R.mu2)+1)));
+  panel(246,80,'Learning rate on PE₁',[{d:r.R.lr,c:'#2e8b57',lw:1.8}],0,1);
+  const mx=Math.max(1,...Array.from(r.R.psi2,Math.abs));
+  panel(332,90,'mFC readout: δ₂ (orange) · ψ₂×10 (brown)',[{d:r.R.pe2,c:'#e8a33d',lw:1.2},{d:Array.from(r.R.psi2,v=>v*10),c:'#8a4b08',lw:1.5}],-3,Math.max(6,Math.ceil(Math.max(...r.R.pe2))+1));
+  c.fillStyle='#6b7380';c.textAlign='left';c.font='12px system-ui';c.fillText('stable | volatile | stable',W/2-50,cv.height-4);
+}
+function runSVV(){
+  const r=VM.svvTask(les,opts(),parseInt($('seed').value)||1);plotSVV(r);const s=r.stats;
+  $('svvOut').innerHTML='<table><tr><th>Block</th><th class="n">RMSE vs truth (°)</th><th class="n">mean learning rate</th></tr>'+
+   ['stable','volatile','stable (after)'].map((n,i)=>'<tr><td>'+n+'</td><td class="n">'+s['rmse'+i].toFixed(2)+'</td><td class="n">'+s['lr'+i].toFixed(2)+'</td></tr>').join('')+
+   '</table><div class="note">Input noise SD '+s.sd.toFixed(1)+'°, central SVV bias '+s.meanBias.toFixed(1)+'° (+ toward R). Volatility belief μ₂: stable '+s.mu2stab.toFixed(2)+' → volatile '+s.mu2vol.toFixed(2)+'. HGF parameters used: κ='+r.P.kappa.toFixed(2)+', ω₁='+r.P.omega1.toFixed(2)+', π<sub>u</sub>='+r.P.piu.toFixed(3)+'.</div>';
+}
+$('runSVV').onclick=runSVV;
+
+/* ---------- fitting ---------- */
+function parseCSV(t){return t.split(/\n/).map(l=>l.split(/[,;\s]+/).map(parseFloat)).filter(a=>a.length>=2&&isFinite(a[0])&&isFinite(a[1]));}
+let fitRng=VM.rng(2026);
+$('vorSynth').onclick=()=>{const proto=VM.protocol('step',{hold:40,post:40});const O=VM.simulate(proto,VM.blank(),{core:true,dt:0.01,over:{tauVS:8,gainH:0.8}});
+  const lines=[];for(let ts=3;ts<38;ts++)lines.push(ts+', '+(O.vor[Math.round((proto.tStop+ts)/O.dt)]+0.5*VM.gauss(fitRng)).toFixed(2));$('vorData').value=lines.join('\n');};
+$('vorFit').onclick=()=>{const d=parseCSV($('vorData').value);if(d.length<6){$('vorOut').textContent='Need at least 6 data lines.';return;}
+  $('vorOut').textContent='fitting…';setTimeout(()=>{const t0=performance.now();const r=VM.fitVOR(d,les,opts());
+   $('vorOut').innerHTML='τ<sub>VS</sub> = <b>'+r.tauVS.toFixed(1)+' s</b> (healthy template 20 s) · gain = <b>'+r.gain.toFixed(2)+'</b> · RMSE '+r.rmse.toFixed(2)+' °/s · '+(performance.now()-t0).toFixed(0)+' ms. Point estimates only; the current lesion set is held fixed during the fit.';},20);};
+let hgfSynth=null;
+$('hgfSynth').onclick=()=>{const seq=VM.svvSequence(7),r=VM.rng(11);const u=seq.x.map(v=>v+2*VM.gauss(r));
+  const R=VM.hgfRun(u,Object.assign(VM.hgfDefaults(),{omega1:-1,kappa:1.3}));const lines=u.map((v,k)=>v.toFixed(2)+', '+(R.mu1[k]+0.3*VM.gauss(r)).toFixed(2));$('hgfData').value=lines.join('\n');};
+$('hgfFit').onclick=()=>{const d=parseCSV($('hgfData').value);if(d.length<20){$('hgfOut').textContent='Need at least 20 trials.';return;}
+  $('hgfOut').textContent='fitting…';setTimeout(()=>{const r=VM.fitHGF(d.map(a=>a[0]),d.map(a=>a[1]),{});
+   $('hgfOut').innerHTML='ω₁ = <b>'+r.omega1.toFixed(2)+'</b> · κ = <b>'+r.kappa.toFixed(2)+'</b> · RMSE '+r.rmse.toFixed(2)+'° (ω₂ and π<sub>u</sub> fixed at defaults).';},20);};
+
+/* ---------- self test ---------- */
+$('runSelf').onclick=()=>{$('selfOut').textContent='running…';setTimeout(()=>{const t0=performance.now();const rows=VM.selfTest();const bad=rows.filter(r=>!r.ok).length;
+  $('selfOut').innerHTML='<p><b class="'+(bad?'fail':'pass')+'">'+(rows.length-bad)+' / '+rows.length+' checks passed</b> in '+(performance.now()-t0).toFixed(0)+' ms</p><table>'+
+   rows.map(r=>'<tr><td class="'+(r.ok?'pass':'fail')+'">'+(r.ok?'✓':'✗')+'</td><td>'+r.name+'</td><td class="n">'+f1(r.val,2)+r.unit+'</td><td class="n note">['+(Math.abs(r.lo)>1e8?'−∞':r.lo)+', '+(Math.abs(r.hi)>1e8?'∞':r.hi)+']</td></tr>').join('')+'</table>';},30);};
+
+/* ---------- tabs & init ---------- */
+$('tabs').onclick=(e)=>{const b=e.target.closest('button');if(!b)return;for(const x of document.querySelectorAll('#tabs button'))x.classList.toggle('on',x===b);
+  for(const p of document.querySelectorAll('.pane'))p.classList.toggle('on',p.id==='p-'+b.dataset.p);if(b.dataset.p==='path')drawPath();};
+/* ---------- math page ---------- */
+function fillMathParams(){
+  const D=VM.derive(les,opts()),H=VM.hgfParamsFromLesions(les,opts()).P,f=(x,d)=>(+x).toFixed(d==null?2:d);
+  const rows=[
+   ['Canal loss  ℓ_R / ℓ_L',f(D.canalLoss.R)+' / '+f(D.canalLoss.L),'(2.3)'],['Otolith loss  o_R / o_L',f(D.otoLoss.R)+' / '+f(D.otoLoss.L),'(9.1)'],
+   ['Ewald split  A_e / A_i',f(D.Ae)+' / '+f(D.Ai),'(2.2)'],['Canal τ_c (s)',f(D.tauC,1),'(2.1)'],['Velocity-storage τ_VS yaw / pitch-roll (s)',f(D.tauVS,1)+' / '+f(D.tauVSv,1),'(3.3)'],
+   ['VOR gains  G_H / G_V / G_T / G_pitch',f(D.gainH)+' / '+f(D.gainV)+' / '+f(D.gainT)+' / '+f(D.pitchGain),'(3.4)'],
+   ['Tonic bias  H / V / T (°/s)',f(D.vBiasH,1)+' / '+f(D.vBiasV,1)+' / '+f(D.vBiasT,1),'(4.1)'],
+   ['Integrator lesion σ_NI;  flocculus s_L / s_R',f(D.niS)+';  '+f(D.flocS.L)+' / '+f(D.flocS.R),'(5.2)'],
+   ['Pursuit loop  G_p, f_f, τ_f, D',f(D.Gp)+', '+f(D.ff)+', '+f(D.tauF)+' s, '+f(D.delay)+' s','(6.1)'],['Pursuit scaling ρ  R / L / V',f(D.purS.R)+' / '+f(D.purS.L)+' / '+f(D.purSV),'(6.1)'],
+   ['Saccade latency (s), BG gain, quick-phase gain',f(D.sacLat)+', '+f(D.sacGainBG)+', '+f(D.qpGain),'(7.2–7.3)'],['PPRF s  toward R / L',f(D.pprf.R)+' / '+f(D.pprf.L),'(7.4)'],['Saccade latency add toward R / L (s)',f(D.latAdd.R)+' / '+f(D.latAdd.L),'(7.4)'],['Direction gain toward R / L',f(D.gainDir.R)+' / '+f(D.gainDir.L),'(7.4)'],['Burst scale up / down; OPN s; PC s',f(D.rimU)+' / '+f(D.rimD)+'; '+f(D.opn)+'; '+f(D.pc),'(7.5)'],['Antisaccade error probability',f(D.pAnti),'(7.6)'],['Fastigial s  R / L',f(D.fasR)+' / '+f(D.fasL),'(7.2)'],
+   ['INO adduction g_S  R eye / L eye',f(D.addScale.R)+' / '+f(D.addScale.L),'(8.1)'],['INO adduction g_V (vestibular)  R / L',f(D.addScaleV.R)+' / '+f(D.addScaleV.L),'(8.1)'],
+   ['Abducting-eye overshoot ov  R / L',f(D.ovMLF.R)+' / '+f(D.ovMLF.L),'(8.1)'],['Gaze-palsy scale  R / L',f(D.viScale.R)+' / '+f(D.viScale.L),'(8.1)'],
+   ['Tilt-reaction index  I_otr / I_svv',f(D.Iotr)+' / '+f(D.Isvv),'(9.3)'],['Skew  R eye / L eye (°),  torsion offset (°)',f(D.skewR,1)+' / '+f(D.skewL,1)+',  '+f(D.otrTors,1),'(9.5)'],
+   ['SVV bias b (°);  g_oto, g_OCR',f(D.svvBias,1)+';  '+f(D.gOto)+', '+f(D.gOCR),'(9.1–9.2)'],
+   ['HGF  κ, ω₁, ω₂, π_u',f(H.kappa)+', '+f(H.omega1)+', '+f(H.omega2)+', '+f(H.piu,3),'(10.3)'],['Input noise SD (°)',f(2*(1+2*D.sens),1),'(10.3)']];
+  $('mathParams').innerHTML='<table><tr><th>Quantity</th><th>Value now</th><th>Eq.</th></tr>'+rows.map(r=>'<tr><td>'+r[0]+'</td><td class="n">'+r[1]+'</td><td>'+r[2]+'</td></tr>').join('')+'</table><div class="note">Change the lesions on the main page, then reopen this page to see the numbers update.</div>';
+}
+/* ---------- anatomy section ---------- */
+const ANAT=[
+ // key, side(R/L/C), label, shape kind & geometry, base colour, id
+];
+const AN_INFO={
+ LAB:{t:'Labyrinth and vestibular nerve (CN VIII)',w:'Membranous labyrinth in the petrous temporal bone: three semicircular canals per ear (angular acceleration) plus utricle and saccule (linear acceleration and static tilt). The nerve enters the brainstem at the pontomedullary junction.',
+  f:['Canals report head rotation: each side fires ~90 spikes/s at rest, push–pull between the two ears.','Otoliths report gravity and translation, the peripheral input to graviception.'],
+  s:['Acute unilateral loss: spontaneous horizontal–torsional nystagmus, slow phase toward the lesion, fast phase away; suppressed by fixation.','Abnormal head-impulse test toward the lesioned ear (catch-up saccades); ipsiversive tilt reaction; SVV tilts toward the lesion.','Bilateral loss: oscillopsia with head movement, bilaterally abnormal head impulse, no nystagmus.'],
+  m:'Canal loss sets the resting-rate imbalance (tonic bias ∝ 18°/s), lowers VOR gain on that side (Ewald asymmetry) and otolith loss lowers ocular counter-roll.'},
+ UTR:{t:'Utricle (otolith organ)',w:'Part of the labyrinth, detects head tilt in the roll plane and linear acceleration.',
+  f:['Static head tilt relative to gravity (ocular counter-roll, verticality).'],
+  s:['Tilted subjective visual vertical toward the lesioned side, mild ocular tilt reaction without a head-impulse deficit or canal nystagmus.'],
+  m:'Reduces otolith gain (g_oto) and counter-roll; adds a small ipsiversive tilt reaction.'},
+ VN:{t:'Vestibular nuclei (medial / superior / lateral / descending)',w:'Pontomedullary floor of the fourth ventricle. They integrate canal, otolith, cerebellar and visual signals and hold the velocity-storage mechanism.',
+  f:['Relay of the VOR (to the abducens, MLF and INC) and the vestibulospinal reflexes.','Velocity storage prolongs the canal signal (time constant 5 s → ~20 s).'],
+  s:['Like a peripheral lesion but with poor fixation suppression, ipsilateral lateropulsion and a tilt reaction (lateral medullary syndrome).','Central pattern: gaze-evoked nystagmus and impaired smooth pursuit may accompany it.'],
+  m:'Canal loss weight 0.9 and otolith loss weight 0.6 on that side; ipsiversive tilt reaction (low-brainstem rule).'},
+ MLF:{t:'Medial longitudinal fasciculus — pons (posterior INO)',w:'Paired paramedian tracts. In the pons and upper medulla they carry the abducens interneuron signal to the contralateral oculomotor (medial rectus) subnucleus and the vestibular signals to the oculomotor and trochlear nuclei.',
+  f:['Conjugate horizontal gaze: coordinates abduction in one eye with adduction in the other.','Vertical and torsional VOR and vertical pursuit pathways run here.'],
+  s:['Posterior INO: slowed or limited adduction on the side of the lesion, abducting-eye (dissociated) nystagmus on the other side, <b>convergence preserved</b>, because the near-response pathway reaches the medial rectus subnucleus above this level.','Skew deviation (ipsilesional eye higher) and a contraversive tilt reaction; impaired vertical VOR.','Bilateral pontine lesions (e.g. multiple sclerosis): bilateral INO with convergence preserved.'],
+  m:'Adduction scale 1−0.85·s (saccades) and 1−0.4·s (VOR), abducting-eye overshoot 0.25·s and a drift-back nystagmus. Vergence is not touched.'},
+ MLFM:{t:'Medial longitudinal fasciculus — midbrain (anterior INO)',w:'The rostral MLF next to the oculomotor nucleus and the near-response region of the midbrain tegmentum.',
+  f:['Same conjugate-gaze role as the pontine MLF, plus the route by which convergence reaches the medial rectus subnucleus.'],
+  s:['Anterior INO: adduction weakness as in a pontine lesion <b>and loss of convergence</b> (the ipsilateral medial rectus fails on near effort too), often with vertical-gaze and skew signs from neighbouring structures (INC, riMLF).','Bilateral lesions: WEBINO, wall-eyed bilateral INO: exotropia and absent convergence (the model reproduces the loss of convergence, not the resting exotropia).','Differentiating rule: INO + preserved convergence = pons; INO + lost convergence = midbrain.'],
+  m:'Same adduction, overshoot and nystagmus terms as the pontine MLF, plus a loss of the ipsilateral eye’s share of convergence (1−0.9·s) and, for bilateral lesions, a reduced convergence capacity.'},
+ VI:{t:'Abducens nucleus (CN VI)',w:'Pons, beneath the floor of the fourth ventricle. Contains abducens motoneurons and the interneurons that project through the contralateral MLF to the medial rectus.',
+  f:['Final common path for ipsilateral horizontal conjugate gaze, for every eye movement type (saccade, pursuit, VOR).'],
+  s:['Ipsilateral horizontal gaze palsy affecting saccades, pursuit and VOR, often with an ipsilateral facial palsy (facial colliculus).'],
+  m:'All horizontal drive toward the lesioned side is scaled by 1−0.95·s in both eyes; vergence preserved.'},
+ NI:{t:'NPH / MVN — horizontal neural integrator',w:'Nucleus prepositus hypoglossi and medial vestibular nucleus in the medulla, in closed loops with the flocculus and the vestibular nuclei.',
+  f:['Integrates horizontal velocity commands (VOR, pursuit, saccade burst) into the eye-position signal that holds gaze.','Time constant of about 20–40 s when the cerebellar loop is intact.'],
+  s:['Horizontal gaze-evoked nystagmus with centripetal drift, rebound nystagmus, post-saccadic drift, impaired pursuit and VOR cancellation.','Because the integrator is bilateral and midline, one slider covers both sides.'],
+  m:'Horizontal leak time constant 40 s → 0.35 s; a minor share (weight 0.5 / 0.4) also leaks the vertical and torsional integrators.'},
+ FLOC:{t:'Flocculus and paraflocculus (vestibulocerebellum)',w:'Lateral cerebellar lobules near the cerebellopontine angle, receive visual, vestibular and eye-movement inputs.',
+  f:['Smooth pursuit and gaze holding; fixation suppression of the VOR; VOR gain adaptation.'],
+  s:['Downbeat nystagmus, gaze-evoked and rebound nystagmus, impaired pursuit (saccadic), poor fixation suppression.'],
+  m:'Pursuit gain scaled by 1−0.85·s, VOR gain up to +25 %, downbeat tonic bias +7°/s (bilateral), partial integrator leak.'},
+ NOD:{t:'Nodulus and uvula (vestibulocerebellum, midline)',w:'Ventral vermis. Inhibits the velocity storage in the vestibular nuclei and uses otolith input to orient the VOR to gravity.',
+  f:['Inhibits velocity storage and dumps it according to the otolith tilt estimate; tilt–translation discrimination.'],
+  s:['Prolonged VOR time constant and post-rotatory nystagmus, periodic alternating nystagmus, central positional and head-shaking nystagmus; loss of gravity dumping.'],
+  m:'Velocity-storage time constant rises from 20 s to 45 s (yaw) and tilt-dependent dumping is lost.'},
+ FAS:{t:'Fastigial nucleus and dorsal oculomotor vermis',w:'Deep cerebellar nucleus and the vermal lobules VI–VII. The fastigial oculomotor region projects to the PPRF and superior colliculus.',
+  f:['Calibration of saccade amplitude and endpoint accuracy.'],
+  s:['Ipsilateral saccadic hypermetria (and contralateral hypometria), saccadic pulsion; bilateral lesions give macrosaccadic oscillations and flutter-like intrusions (not modelled). Dorsal vermis lesions alone tend to give hypometria.'],
+  m:'Saccade gain +30 % toward the side of the lesion, −10 % away.'},
+ INC:{t:'Interstitial nucleus of Cajal (INC) — vertical / torsional integrator',w:'Rostral midbrain tegmentum, lateral to the rostral interstitial MLF and the red nucleus. Integrates vertical and torsional eye-velocity commands and takes graviceptive input.',
+  f:['Vertical and torsional gaze holding; head-roll tilt (graviceptive) signal for the ocular tilt reaction.'],
+  s:['Contraversive ocular tilt reaction (skew, torsion, head tilt, SVV) from lesions above the pontine crossing.','Vertical gaze-evoked nystagmus with downward drift, torsional or seesaw nystagmus, impaired vertical VOR holding.','Dorsal midbrain involvement may add convergence disorders (see PC).'],
+  m:'Contraversive tilt-reaction weight 0.8, vertical and torsional integrator leak (weight 0.8) and a reduced convergence capacity (0.75).'},
+ THAL:{t:'Vestibular thalamus',w:'Ventroposterolateral and ventroposterior-inferior nuclei, and adjacent paramedian regions. Relays graviceptive signals to cortex.',
+  f:['Transfers vestibular and graviceptive information to PIVC and parietal cortex.'],
+  s:['SVV tilt (usually contraversive; ipsiversive also reported), thalamic astasia, lateropulsion, minimal nystagmus.'],
+  m:'Contraversive tilt weights 0.25 (ocular) and 0.5 (perceptual); lowers HGF input precision.'},
+ BG:{t:'Basal ganglia (striatum / substantia nigra pars reticulata)',w:'Deep forebrain nuclei. SNr tonically inhibits the superior colliculus and releases saccades by disinhibition.',
+  f:['Gating and initiation of voluntary saccades; prediction and reward-based selection.'],
+  s:['Parkinsonian syndromes: hypometric slowed saccades with long latency, square-wave jerks, reduced pursuit gain, convergence insufficiency.'],
+  m:'Voluntary / memory saccade latency +150 ms and gain −18 %, reflexive latency only +30 ms and gain −12 %, saccade duration up to +50 %, quick-phase gain −30 %, square-wave jerks, more antisaccade errors, convergence capacity −40 %, and a lower HGF tonic volatility.'},
+ PIVC:{t:'Parieto-insular vestibular cortex (PIVC) — lesion',w:'Posterior insula and retroinsular / parietal opercular cortex. The core human vestibular cortex, with right-hemisphere dominance in right-handed people.',
+  f:['Multisensory self-motion and verticality estimate; integrates vestibular, somatosensory and visual signals.'],
+  s:['SVV tilt (mostly contralesional, variable), mild or no nystagmus, impaired spatial orientation.'],
+  m:'Contributes to the perceptual verticality bias (weights 0.55 for the right and 0.4 for the left cortex) and lowers HGF input precision. It does not cause nystagmus when destroyed.'},
+ PIVCs:{t:'PIVC — seizure (irritative focus)',w:'Same cortex, but with epileptic activation (insular / temporo-parieto-occipital seizures).',
+  f:['Ictal vestibular sensation: vertigo, tilt or rotation illusion.'],
+  s:['Ictal nystagmus: slow phase toward the focus (ipsiversive), fast phase contralateral to the focus, often horizontal–torsional, paroxysmal; no canal or otolith deficit.'],
+  m:'Adds a tonic slow-phase drive of 32°/s (horizontal) and 5°/s (torsion) toward the focus; not reduced by central compensation, partly suppressed by fixation. Magnitude assumed.'},
+
+ PPRF:{t:'Paramedian pontine reticular formation (PPRF)',w:'Pontine tegmentum anterior to the abducens nucleus. Houses excitatory burst neurons for ipsilateral horizontal saccades.',
+  f:['Horizontal saccade burst generator: a pulse of velocity proportional to saccade size, followed by the step from the integrator.'],
+  s:['Ipsilateral horizontal gaze palsy: no saccades or quick phases toward the lesioned side, and the eyes cannot be moved past the midline voluntarily.','The VOR (doll\'s head) is relatively preserved, unlike a nuclear (VI) lesion where the VOR is lost too.','With the MLF: one-and-a-half syndrome.'],
+  m:'Saccade and quick-phase burst toward the lesioned side × (1 − 0.95·s), reachable range 45°·(1 − s), pursuit × (1 − 0.95·s) toward that side; the vestibular channel is not scaled.'},
+ OPN:{t:'Omnipause neurons (nucleus raphe interpositus)',w:'Midline pons at the level of the abducens nucleus. Fire tonically and pause for every saccade of any direction.',
+  f:['Gate the burst neurons: inhibit saccades during fixation and release them on command, and help to stop saccades on target.'],
+  s:['Disinhibited burst generators: ocular flutter (horizontal back-to-back saccades) and opsoclonus (multidirectional, conjugate, continuous saccades, also in darkness), e.g. paraneoplastic or post-infectious brainstem encephalitis. Selective loss in some spinocerebellar ataxias gives slow saccades.'],
+  m:'Saccade duration × (1 + 0.9·s). For s > 0.35 spontaneous back-to-back saccades without a target: horizontal flutter for s < 0.65, multidirectional opsoclonus (amplitude about 1.5° + 4.5°·s) above.'},
+ RIMLF:{t:'Rostral interstitial nucleus of the MLF (riMLF)',w:'Rostral midbrain, medial to the INC. Burst neurons for vertical and torsional saccades and quick phases; each side drives both up and down but one torsional direction.',
+  f:['Vertical and torsional saccade burst generator.'],
+  s:['Bilateral: vertical saccades slowed or lost (down-gaze more than up), horizontal saccades normal; vertical gaze-holding may persist.','Unilateral: mild vertical slowing and loss of torsional quick phases to one side.'],
+  m:'Vertical burst scaled by 1−(0.15·max+0.5·min) upward and 1−(0.2·max+0.75·min) downward (max, min over the two sides), i.e. slower saccades that eventually reach target.'},
+ PC:{t:'Posterior commissure and dorsal midbrain',w:'Fibres crossing above the aqueduct, connecting the two riMLF/INC regions and carrying upgaze commands.',
+  f:['Upward gaze (vertical saccades, pursuit, VOR); pupillary light reflex fibres run nearby.'],
+  s:['Parinaud syndrome: upgaze limitation, convergence–retraction nystagmus on upward saccade attempts, light–near pupillary dissociation, lid retraction (Collier sign).'],
+  m:'Upward eye position limited to 45°·(1−0.7·s); the other Parinaud signs are described here but not modelled.'},
+ SC:{t:'Superior colliculus',w:'Roof of the midbrain (tectum). Layered map of contralateral visual space and of saccade vectors; receives FEF, PEF and basal ganglia (SNr) input.',
+  f:['Selects the saccade target and triggers the burst generators; fixation zone at the rostral pole.','Contributes to express saccades and visual orienting.'],
+  s:['Unilateral lesions: contralateral saccades with longer latency, mild hypometria and slowing; recovery over weeks.','Bilateral lesions: marked saccade deficits, often with preserved pursuit and VOR.'],
+  m:'For saccades to the side opposite the lesion: latency +0.12 s·s, gain −20 %, duration ×(1+0.6·s) and memory-guided gain −10 %.'},
+ FEF:{t:'Frontal eye field (FEF)',w:'Precentral sulcus / posterior middle frontal gyrus (Brodmann area 8). Drives contralateral saccades directly and via the SC and basal ganglia.',
+  f:['Voluntary saccades: memory-guided, predictive and antisaccade commands; initiation of contralateral smooth pursuit.','Contralateral saccade target selection.'],
+  s:['Acute: contralateral saccade deficit with ipsilesional gaze deviation (recovers within days to weeks).','Chronic: impaired memory-guided and antisaccade performance, hypometric contralateral saccades; reflexive saccades largely normal.','Irritative (seizure): contralateral versive eye and head deviation (not modelled).'],
+  m:'Voluntary saccades to the opposite side: latency +0.12 s·s, memory-guided gain −25 %, antisaccade error rate up (weight 0.5); reflexive latency +0.03 s·s, gain −10 %.'},
+ PEF:{t:'Parietal eye field (PEF / LIP)',w:'Lateral intraparietal area and adjacent posterior parietal cortex. Priority map of salient or attended locations.',
+  f:['Triggers reflexive, visually guided saccades to contralateral targets; spatial attention and remapping.'],
+  s:['Contralateral reflexive saccades with increased latency and hypometria, visual extinction, hemineglect (right hemisphere dominance), optic ataxia.','Memory-guided saccades mildly affected.'],
+  m:'Saccades to the opposite side: reflexive latency +0.14 s·s, gain −15 %, memory-guided gain −15 % (neglect, extinction and ataxia are not modelled).'},
+ MFC:{t:'Medial frontal cortex (SEF / preSMA / ACC)',w:'Medial surface of the frontal lobe, supplementary eye field (SEF), pre-supplementary motor area and anterior cingulate.',
+  f:['Planning and sequencing of voluntary saccades and antisaccades, prediction and learning in volatile environments, conflict and error monitoring.'],
+  s:['Antisaccade errors (failed inhibition of the reflexive saccade), impaired saccade sequences and learning, perseveration; no nystagmus or skew and little VOR change.'],
+  m:'Reduces the HGF coupling parameter κ so volatility cannot rescale learning, adds ~60 ms of saccade latency and raises the antisaccade error rate (weight 0.8).'},
+};
+const AN_SHAPES=[ // [key, side, label, kind, cx, cy, rx, ry, fill]  (viewBox 760 x 700, midline x=380)
+ ['MFC','R','MFC','e',354,100,22,44,'#c9d9ee'],['MFC','L','MFC','e',406,100,22,44,'#c9d9ee'],
+ ['FEF','R','FEF','e',228,125,32,22,'#c9d9ee'],['FEF','L','FEF','e',532,125,32,22,'#c9d9ee'],
+ ['PIVC','R','PIVC','e',168,208,44,32,'#d7c9ee'],['PIVC','L','PIVC','e',592,208,44,32,'#d7c9ee'],
+ ['PEF','R','PEF','e',252,285,32,21,'#d7c9ee'],['PEF','L','PEF','e',508,285,32,21,'#d7c9ee'],
+ ['BG','R','BG','e',296,222,36,42,'#e6d3b3'],['BG','L','BG','e',464,222,36,42,'#e6d3b3'],
+ ['THAL','R','Thal','e',352,268,25,25,'#e8c9c9'],['THAL','L','Thal','e',408,268,25,25,'#e8c9c9'],
+ ['MLFM','R','','r',362,312,9,76,'#bcd0a8'],['MLFM','L','','r',389,312,9,76,'#bcd0a8'],['MLF','R','','r',362,392,9,70,'#bcd0a8'],['MLF','L','','r',389,392,9,70,'#bcd0a8'],
+ ['SC','R','SC','e',326,322,18,11,'#e6d3b3'],['SC','L','SC','e',434,322,18,11,'#e6d3b3'],['PC','C','PC','e',380,320,10,8,'#e6d3b3'],
+ ['INC','R','INC','e',324,348,18,13,'#cfe3c7'],['INC','L','INC','e',436,348,18,13,'#cfe3c7'],
+ ['RIMLF','R','ri','e',336,374,14,10,'#cfe3c7'],['RIMLF','L','ri','e',424,374,14,10,'#cfe3c7'],
+ ['VI','R','VI','e',326,420,17,14,'#cfe3c7'],['VI','L','VI','e',434,420,17,14,'#cfe3c7'],
+ ['OPN','C','','e',380,404,7,7,'#cfe3c7'],
+ ['PPRF','R','PP','e',320,454,17,12,'#cfe3c7'],['PPRF','L','PP','e',440,454,17,12,'#cfe3c7'],
+ ['VN','R','VN','e',350,500,18,15,'#cfe3c7'],['VN','L','VN','e',410,500,18,15,'#cfe3c7'],
+ ['NI','C','NPH','e',380,540,24,12,'#cfe3c7'],
+ ['FLOC','R','Floc','e',196,515,25,20,'#f0e0b0'],['FLOC','L','Floc','e',564,515,25,20,'#f0e0b0'],
+ ['FAS','R','FN','e',300,568,17,13,'#f0e0b0'],['FAS','L','FN','e',460,568,17,13,'#f0e0b0'],
+ ['NOD','C','Nod','e',380,630,32,14,'#f0e0b0'],
+ ['LAB','R','Lab','l',64,505,0,0,'#f3d8d0'],['LAB','L','Lab','l',696,505,0,0,'#f3d8d0'],
+ ['UTR','R','','u',100,545,0,0,'#f3d8d0'],['UTR','L','','u',660,545,0,0,'#f3d8d0'],
+];
+let anSel='MLF';const AV={x:0,y:0,w:760,h:700};
+function anSev(k,sd){const l=les[k]||{L:0,R:0};return sd==='C'?Math.max(l.L,l.R):l[sd];}
+function anText(x,y,s,sz,fill,anchor,wt){return '<text x="'+x+'" y="'+y+'" font-size="'+sz+'" '+(wt?'font-weight="'+wt+'" ':'')+'fill="'+(fill||'#1d2430')+'" text-anchor="'+(anchor||'middle')+'" paint-order="stroke" stroke="#fbfaf7" stroke-width="3.5" stroke-linejoin="round" pointer-events="none">'+s+'</text>';}
+function buildAnat(){
+  let o='';const X=(x)=>380+(x-380)*1.0;
+  o+='<path d="M380,56 C270,34 112,66 86,184 C68,270 118,338 204,362 L380,362 Z" fill="#f4ece1" stroke="#b9a58f" stroke-width="2.5"/>';
+  o+='<path d="M380,56 C490,34 648,66 674,184 C692,270 642,338 556,362 L380,362 Z" fill="#f4ece1" stroke="#b9a58f" stroke-width="2.5"/>';
+  o+='<path d="M380,446 C320,440 150,442 126,530 C114,622 240,672 380,672 C520,672 646,622 634,530 C610,442 440,440 380,446 Z" fill="#f7efd6" stroke="#c4b27a" stroke-width="2.5"/>';
+  o+='<path d="M310,300 L450,300 L440,392 L320,392 Z" fill="#e4eedc" stroke="#7a8f6a" stroke-width="2"/>';
+  o+='<path d="M296,396 L464,396 C476,424 474,470 458,486 L302,486 C286,470 284,424 296,396 Z" fill="#e4eedc" stroke="#7a8f6a" stroke-width="2"/>';
+  o+='<path d="M322,490 L438,490 C430,530 424,560 420,590 L340,590 C336,560 330,530 322,490 Z" fill="#e4eedc" stroke="#7a8f6a" stroke-width="2"/>';
+  o+='<line x1="380" y1="44" x2="380" y2="672" stroke="#9aa5ad" stroke-dasharray="5 5"/>';
+  for(const sd of ['R','L']){const x=sd==='R'?1:-1;
+    o+='<path d="M'+(380-x*300)+',508 C'+(380-x*230)+',486 '+(380-x*110)+',510 '+(380-x*50)+',500" fill="none" stroke="#b9887a" stroke-width="3.5" stroke-linecap="round"/>';}
+  o+=anText(8,22,'R (patient right = screen left)',14,'#4b5563','start')+anText(752,22,'L',14,'#4b5563','end')+anText(380,40,'midline',12,'#6b7380');
+  o+=anText(160,500+0,'',1);
+  o+=anText(176,350,'cerebral cortex',14,'#7b6a56','start')+anText(150,660,'cerebellum',14,'#8a7a3a','start');
+  o+=anText(490,330,'midbrain',13,'#44603a','start')+anText(490,428,'pons',13,'#44603a','start')+anText(448,590,'medulla',13,'#44603a','start');
+  o+=anText(262,486,'CN VIII',12,'#8a5a4c');
+  o+=anText(380,310,'PC',11,'#44603a')+anText(380,392,'OPN',11,'#44603a')+anText(484,380,'riMLF',12,'#44603a','start')+anText(490,458,'PPRF',12,'#44603a','start')+anText(400,288,'MLF mid',12,'#44603a','start')+anText(402,452,'MLF pons',12,'#44603a','start');
+  for(let i=0;i<AN_SHAPES.length;i++){const [k,sd,lab,kind,a,b,c,d,fill]=AN_SHAPES[i];
+    const sv=anSev(k,sd==='C'?'C':sd),sz=(k==='PIVC')?anSev('PIVCs',sd):0;
+    const fc=sv>0.02?lesColor(sv):fill,sel=(anSel===k)?' stroke="#0b5cad" stroke-width="3.5"':' stroke="#3d4a55" stroke-width="1.5"';
+    o+='<g class="anreg" data-k="'+k+'" style="cursor:pointer"><title>'+(AN_INFO[k]?AN_INFO[k].t:k)+'</title>';
+    if(kind==='e')o+='<ellipse cx="'+a+'" cy="'+b+'" rx="'+c+'" ry="'+d+'" fill="'+fc+'"'+sel+'/>';
+    else if(kind==='r')o+='<rect x="'+a+'" y="'+b+'" width="'+c+'" height="'+d+'" rx="4" fill="'+fc+'"'+sel+'/>';
+    else if(kind==='l'){
+      o+='<ellipse cx="'+a+'" cy="'+(b-34)+'" rx="16" ry="25" fill="none" stroke="'+fc+'" stroke-width="7"/>'
+       +'<ellipse cx="'+(a+(sd==='R'?16:-16))+'" cy="'+(b-6)+'" rx="25" ry="14" fill="none" stroke="'+fc+'" stroke-width="7"/>'
+       +'<ellipse cx="'+(a-(sd==='R'?12:-12))+'" cy="'+(b+16)+'" rx="14" ry="23" fill="none" stroke="'+fc+'" stroke-width="7"/>'
+       +'<circle cx="'+a+'" cy="'+(b+2)+'" r="11" fill="'+fc+'"'+sel+'/>'
+       +'<rect x="'+(a-36)+'" y="'+(b-62)+'" width="72" height="116" fill="transparent"/>';}
+    else if(kind==='u')o+='<circle cx="'+a+'" cy="'+b+'" r="10" fill="'+fc+'"'+sel+'/>';
+    if(lab&&kind!=='l')o+=anText(a,b+4.5,lab,(c<18?11:13),'#10202a','middle','700');
+    if(kind==='l')o+=anText(a,b+100,(sd==='R'?'R':'L')+' labyrinth',13,'#1d2430','middle','700');
+    if(kind==='u')o+=anText(a,b+28,'utricle',12,'#6b4a40');
+    if(sz>0.02){o+='<ellipse cx="'+a+'" cy="'+b+'" rx="'+(c+8)+'" ry="'+(d+8)+'" fill="none" stroke="#e8890c" stroke-width="3.5" stroke-dasharray="5 4"/>'+anText(a,b-d-13,'seizure',12,'#b86400','middle','700');}
+    o+='</g>';}
+  $('anSvg').innerHTML=o;
+  $('anSvg').setAttribute('viewBox',AV.x+' '+AV.y+' '+AV.w+' '+AV.h);
+}
+function anZoom(f,cx,cy){const nw=Math.max(150,Math.min(760,AV.w/f)),k=nw/AV.w,nh=AV.h*k;
+  AV.x=cx-(cx-AV.x)*k;AV.y=cy-(cy-AV.y)*k;AV.w=nw;AV.h=nh;anClamp();$('anSvg').setAttribute('viewBox',AV.x+' '+AV.y+' '+AV.w+' '+AV.h);}
+function anClamp(){AV.x=Math.max(-100,Math.min(860-AV.w,AV.x));AV.y=Math.max(-60,Math.min(760-AV.h,AV.y));}
+function anPt(ev){const s=$('anSvg'),r=s.getBoundingClientRect();return [AV.x+(ev.clientX-r.left)/r.width*AV.w,AV.y+(ev.clientY-r.top)/r.height*AV.h];}
+(function(){const s=$('anSvg'),ptr=new Map();let moved=0,lastC=null,pd0=0,hit=null;
+ const vb=()=>s.setAttribute('viewBox',AV.x+' '+AV.y+' '+AV.w+' '+AV.h);
+ for(const b of document.querySelectorAll('#anZ button'))b.onclick=()=>{const z=b.dataset.z;if(z==='reset'){AV.x=0;AV.y=0;AV.w=760;AV.h=700;vb();}else anZoom(z==='in'?1.35:1/1.35,AV.x+AV.w/2,AV.y+AV.h/2);};
+ s.addEventListener('wheel',ev=>{ev.preventDefault();const p=anPt(ev);anZoom(ev.deltaY<0?1.15:1/1.15,p[0],p[1]);},{passive:false});
+ s.addEventListener('pointerdown',ev=>{s.setPointerCapture(ev.pointerId);ptr.set(ev.pointerId,[ev.clientX,ev.clientY]);moved=0;lastC=[ev.clientX,ev.clientY];hit=ev.target.closest&&ev.target.closest('.anreg');
+   if(ptr.size===2){const [p,q]=[...ptr.values()];pd0=Math.hypot(p[0]-q[0],p[1]-q[1]);}});
+ s.addEventListener('pointermove',ev=>{if(!ptr.has(ev.pointerId))return;ptr.set(ev.pointerId,[ev.clientX,ev.clientY]);const r=s.getBoundingClientRect();
+   if(ptr.size===2){const [p,q]=[...ptr.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(pd0>0){const cx=(p[0]+q[0])/2,cy=(p[1]+q[1])/2;anZoom(d/pd0,AV.x+(cx-r.left)/r.width*AV.w,AV.y+(cy-r.top)/r.height*AV.h);}pd0=d;moved=99;return;}
+   const dx=ev.clientX-lastC[0],dy=ev.clientY-lastC[1];moved+=Math.abs(dx)+Math.abs(dy);
+   if(moved>6){AV.x-=dx/r.width*AV.w;AV.y-=dy/r.height*AV.h;anClamp();vb();}lastC=[ev.clientX,ev.clientY];});
+ const up=ev=>{const was=ptr.size;ptr.delete(ev.pointerId);if(was===1&&moved<=6&&hit){anSel=hit.dataset.k;buildAnat();anInfo();}};
+ s.addEventListener('pointerup',up);s.addEventListener('pointercancel',ev=>ptr.delete(ev.pointerId));})();
+function anInfo(){
+  const I=AN_INFO[anSel],s=(VM.SITES.find(x=>x.k===anSel)||{}),l=les[anSel]||{L:0,R:0};
+  const ul=(a)=>'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+  $('anInfo').innerHTML='<h3>'+I.t+'</h3><p class="w">'+I.w+'</p><h4>Functions</h4>'+ul(I.f)+'<h4>Lesion → signs</h4>'+ul(I.s)+'<h4>In this model</h4><p>'+I.m+'</p>'
+   +'<div class="anbtn"><b>'+(anSel==='PIVCs'?'Seizure':'Lesion')+' on this site:</b> '
+   +(s.lat?'<button data-a="R">Right 90 %</button><button data-a="L">Left 90 %</button><button data-a="B">Both</button>':'<button data-a="B">Apply 90 %</button>')
+   +'<button data-a="0">Clear</button> <span class="cur">now R '+Math.round(l.R*100)+' % · L '+Math.round(l.L*100)+' %</span></div>'
+   +'<div class="anbtn"><button id="anSim" class="pri">Go to simulator &amp; examine</button></div>';
+  for(const b of document.querySelectorAll('#anInfo .anbtn button[data-a]'))b.onclick=()=>{const a=b.dataset.a,v=a==='0'?0:0.9;
+    if(a==='R'||a==='B'||a==='0')les[anSel].R=v;if(a==='L'||a==='B'||a==='0')les[anSel].L=v;syncUI();buildAnat();anInfo();};
+  $('anSim').onclick=()=>showPage('main');
+}
+
+function showPage(p){document.querySelector('.app').style.display=p==='main'?'grid':'none';$('mathpage').style.display=p==='math'?'block':'none';$('anatpage').style.display=p==='anat'?'block':'none';
+  $('mathBtn').textContent=p==='math'?'← Back to simulator':'∑ Mathematics';$('anatBtn').textContent=p==='anat'?'← Back to simulator':'🧠 Anatomy';
+  if(p==='math')fillMathParams();if(p==='anat'){buildAnat();anInfo();}window.scrollTo(0,0);}
+$('mathBtn').onclick=()=>showPage($('mathpage').style.display==='block'?'main':'math');
+$('anatBtn').onclick=()=>showPage($('anatpage').style.display==='block'?'main':'anat');
+buildLesionUI();syncUI();modeChange();run();
+
+
+
+$('aboutBtn').onclick=()=>$('aboutPanel').classList.toggle('on');$('aboutX').onclick=()=>$('aboutPanel').classList.remove('on');document.addEventListener('keydown',e=>{if(e.key==='Escape')$('aboutPanel').classList.remove('on');});$('aboutPanel').classList.add('on');
+/* ---------- quiz module ---------- */
+(function(){
+ const CASES=[
+ {id:'neur',o:'Right vestibular nerve or labyrinth',p:'Acute R vestibular neuritis',g:'per',label:'Acute right vestibular neuritis (peripheral)',
+  v:'54-year-old hypertensive man. He woke yesterday with intense spinning vertigo, nausea and vomiting, worse with any head movement, after a cold last week. No hearing loss, tinnitus, headache, double vision, weakness or speech disturbance. He veers when he tries to walk.',
+  hint:'Findings: horizontal-torsional nystagmus in one direction, stronger in the dark and suppressed by fixation; abnormal head impulse to one side with catch-up saccades; SVV tilted toward the lesioned side; pursuit, saccades and convergence normal.',
+  why:'Unidirectional horizontal-torsional spontaneous nystagmus that is stronger in the dark and suppressed by fixation, an abnormal head impulse toward the lesioned side with catch-up saccades, and an SVV/ocular tilt toward the lesioned side are the picture of a unilateral peripheral loss. Smooth pursuit, saccades and convergence are normal, which argues against a central cause.'},
+ {id:'inoP',o:'Left medial longitudinal fasciculus in the pons',p:'L INO, pontine MLF (posterior; convergence spared)',g:'ino',label:'Left pontine INO (posterior INO, MLF in the pons)',
+  v:'32-year-old woman who had optic neuritis two years ago. For three days she has had horizontal double vision when she looks to one side.',
+  hint:'Findings: on right gaze the left eye adducts slowly or incompletely while the right eye overshoots with nystagmus; convergence is normal.',
+  why:'On looking right the left eye adducts slowly or not at all while the right (abducting) eye overshoots and beats. Convergence is normal, because the near-response pathway reaches the medial rectus subnucleus above the pontine MLF. INO with preserved convergence localises to the pons.'},
+ {id:'inoM',o:'Left medial longitudinal fasciculus in the midbrain',p:'L INO, midbrain MLF (anterior; convergence lost)',g:'ino',label:'Left midbrain INO (anterior INO, MLF at the oculomotor nucleus)',
+  v:'61-year-old man with diabetes, hypertension and atrial fibrillation. Abrupt double vision this morning, worse when he looks to one side. No headache or weakness.',
+  hint:'Findings: on right gaze the left eye adducts slowly with abducting-eye nystagmus, and the left eye also fails to converge on near effort.',
+  why:'Adduction of the left eye is slowed on right gaze as in any INO, but the left eye also fails to converge. Convergence runs in the midbrain, so an INO with lost convergence is an anterior (midbrain) INO.'},
+ {id:'inoB',o:'Both medial longitudinal fasciculi in the pons',p:'Bilateral pontine INO (convergence spared)',g:'ino',label:'Bilateral pontine INO (both MLFs in the pons)',
+  v:'28-year-old woman with relapsing-remitting neurological symptoms and a previous episode of optic neuritis. For a week she has had intermittent horizontal double vision on looking to either side.',
+  hint:'Findings: slowed adduction of both eyes in lateral gaze with abducting-eye nystagmus; convergence is intact.',
+  why:'Both adducting eyes lag in lateral gaze with abducting-eye nystagmus, but convergence is intact, so both pontine MLFs are involved (typical of multiple sclerosis).'},
+ {id:'webino',o:'Both medial longitudinal fasciculi in the midbrain',p:'WEBINO (bilateral midbrain INO)',g:'ino',label:'WEBINO (bilateral midbrain INO)',
+  v:'67-year-old smoker with hypertension and diabetes. Sudden double vision with a dull headache since yesterday, mostly when looking sideways. No limb weakness.',
+  hint:'Findings: both eyes adduct poorly in lateral gaze with abducting-eye nystagmus, and convergence is absent.',
+  why:'Bilateral INO with absent convergence = WEBINO (wall-eyed bilateral INO): a rostral (midbrain) lesion of both MLFs. The model reproduces the adduction deficit and the loss of convergence; it does not draw the resting exotropia.'},
+ {id:'wall',o:'Right lateral medulla',p:'R lateral medullary (Wallenberg)',g:'per',label:'Right lateral medullary infarct (Wallenberg)',
+  v:'58-year-old hypertensive smoker. Sudden vertigo with vomiting, hoarseness, difficulty swallowing and a sensation of being pulled to one side. He also describes odd numbness of the face and body.',
+  hint:'Findings: horizontal-torsional spontaneous nystagmus and tilted SVV; the head impulse is only partly impaired and pursuit is reduced.',
+  why:'Spontaneous horizontal-torsional nystagmus and a tilted SVV/ocular tilt reaction resemble neuritis, but the lesion also involves the vestibular nucleus and flocculus region: the head impulse is only partly impaired and pursuit is reduced. Brainstem symptoms point to the medulla.'},
+ {id:'nod',o:'Nodulus and uvula of the cerebellum',p:'Nodulus / uvula lesion',g:'cb',label:'Nodulus / uvula (vestibulocerebellum) lesion',
+  v:'45-year-old with months of episodic vertigo on lying down or turning in bed, and unusually long-lasting dizziness after spinning, for example on a swivel chair.',
+  hint:'Findings: the VOR time constant after a velocity step is prolonged (about 45 s instead of 20 s), with positional nystagmus and loss of tilt dumping.',
+  why:'The nodulus and uvula inhibit velocity storage and dump it with tilt. A lesion lengthens the VOR time constant (here about 45 s instead of 20 s) and abolishes tilt dumping, which is the substrate of periodic alternating and positional nystagmus.'},
+ {id:'floc',o:'Flocculus and paraflocculus, both sides',p:'Bilateral floccular (downbeat)',g:'cb',label:'Bilateral flocculus / paraflocculus lesion (downbeat nystagmus)',
+  v:'66-year-old with a six-month history of vision that bounces or jumps, worse when walking or reading. He finds it hard to follow a moving object such as a ball, and is mildly unsteady.',
+  hint:'Findings: downbeat nystagmus, poor smooth pursuit and gaze-evoked nystagmus; head impulses are normal.',
+  why:'Downbeat nystagmus, poor smooth pursuit and gaze-evoked nystagmus point to the flocculi (and paraflocculi). The head impulse is normal or high, so the peripheral VOR is intact.'},
+ {id:'fas',o:'Right fastigial nucleus and dorsal vermis',p:'Cerebellar vermis (fastigial R)',g:'cb',label:'Right fastigial nucleus / dorsal vermis lesion',
+  v:'72-year-old with a year of progressive unsteadiness. Heavy alcohol use for decades. He says his vision does not land accurately when he looks around, and he often has to look again.',
+  hint:'Findings: rightward saccades overshoot (hypermetria) and leftward are slightly short; pursuit and VOR are normal.',
+  why:'An ipsilateral fastigial lesion gives hypermetria toward the lesioned side and mild hypometria away from it, with normal pursuit and VOR. The pattern is a saccade-calibration deficit.'},
+ {id:'ni',o:'Neural integrator (nucleus prepositus and medial vestibular nucleus)',p:'Neural integrator failure (GEN)',g:'cb',label:'Neural integrator failure (NPH / MVN)',
+  v:'49-year-old with epilepsy whose carbamazepine and phenytoin doses were raised last month. Blurred vision when he looks to the side; clearer looking straight ahead.',
+  hint:'Findings: gaze-evoked nystagmus with centripetal drift in eccentric gaze; midline VOR and pursuit are normal.',
+  why:'Gaze-evoked nystagmus with centripetal drift and normal pursuit/VOR in the midline is a leaky horizontal integrator (nucleus prepositus / medial vestibular nucleus) or flocculus; the finding here is isolated, so the integrator is implicated.'},
+ {id:'inc',o:'Right midbrain tegmentum (interstitial nucleus of Cajal)',p:'R midbrain tegmentum (INC)',g:'mid',label:'Right midbrain tegmentum lesion (INC)',
+  v:'63-year-old with hypertension and diabetes. Sudden vertical double vision (one image above the other) and a tendency to tilt his head to one side. No spinning vertigo.',
+  hint:'Findings: skew deviation, ocular torsion and tilted SVV without nystagmus, normal head impulses, and a receded near point.',
+  why:'A tilt reaction (skew, torsion, SVV tilt) without nystagmus and with normal head impulses, plus a receded near point, localises to the rostral midbrain tegmentum (INC and neighbouring near-response structures).'},
+ {id:'thal',o:'Right thalamus',p:'R thalamic infarct',g:'cortex',label:'Right thalamic infarct',
+  v:'70-year-old, a week after a stroke. Everything looks tilted and he leans to one side when sitting. No vertigo, no double vision.',
+  hint:'Findings: tilted SVV only; no nystagmus, gaze palsy or head-impulse abnormality, and pursuit is normal.',
+  why:'A tilted subjective visual vertical with essentially normal eye movements, head impulses and pursuit is a central graviceptive deficit; a thalamic lesion is one of the sites that shifts the SVV without brainstem signs.'},
+ {id:'pivc',o:'Right parieto-insular vestibular cortex',p:'R vestibular cortex (PIVC/insula)',g:'cortex',label:'Right PIVC / insular lesion',
+  v:'65-year-old woman, a week after a stroke. Doorways and walls look slightly tilted to her. No spinning vertigo, no double vision, no limb weakness.',
+  hint:'Findings: mildly tilted SVV; every eye movement test is normal.',
+  why:'A mild SVV deviation with otherwise normal vestibulo-ocular and saccadic tests localises to vestibular cortex (PIVC/insula), where the perceptual estimate of vertical is built.'},
+ {id:'seiz',o:'Right vestibular cortex (irritative focus)',p:'R PIVC seizure (ictal nystagmus)',g:'cortex',label:'Right PIVC seizure focus (ictal nystagmus)',
+  v:'40-year-old with a previous head injury and brief stereotyped episodes (one to two minutes) of rotatory vertigo and unreality, sometimes followed by confusion. Well between episodes.',
+  hint:'Findings: sustained horizontal-torsional nystagmus beating away from the focus, only partly suppressed by fixation; canal and otolith tests are normal.',
+  why:'A cortical irritative focus produces sustained horizontal-torsional nystagmus with slow phase toward the focus, with no canal or otolith deficit. Fixation only partly suppresses it.'},
+ {id:'fef',o:'Right frontal eye field',p:'R frontal eye field lesion',g:'eyefield',label:'Right frontal eye field lesion',
+  v:'60-year-old hypertensive man, two days after a stroke. Family say he does not look toward people who speak from one side unless asked, although he sees them when they stand in front. Limb power is normal.',
+  hint:'Findings: reflexive saccades nearly normal, but voluntary and memory-guided saccades to the left are delayed and hypometric.',
+  why:'Reflexive saccades are nearly spared while memory-guided and voluntary saccades to the contralateral (left) side are delayed and hypometric: frontal eye field.'},
+ {id:'pef',o:'Right parietal eye field',p:'R parietal eye field lesion',g:'eyefield',label:'Right parietal eye field lesion',
+  v:'68-year-old man, three days after a stroke. He bumps into things on one side and is slow to notice objects that appear there. No double vision.',
+  hint:'Findings: reflexive saccades to the left are markedly delayed with mild hypometria; voluntary saccades less affected.',
+  why:'Markedly delayed reflexive (visually guided) saccades toward the contralateral side with mild hypometria point to the parietal eye field.'},
+ {id:'sc',o:'Right superior colliculus',p:'R superior colliculus lesion',g:'eyefield',label:'Right superior colliculus lesion',
+  v:'55-year-old with several weeks of headache and nausea, and difficulty shifting his gaze quickly to one side.',
+  hint:'Findings: leftward saccades have long latency and are slow (low peak velocity, long duration).',
+  why:'The colliculus lesion lengthens latency and slows contralateral saccades (longer duration, lower peak velocity), unlike a pure cortical lesion that mainly delays them.'},
+ {id:'pprf',o:'Right paramedian pontine reticular formation',p:'R PPRF (R horizontal gaze palsy)',g:'gaze',label:'Right PPRF lesion (ipsilateral horizontal gaze palsy, VOR spared)',
+  v:'47-year-old hypertensive man with sudden severe headache, drowsiness and inability to look to one side. No double vision.',
+  hint:"Findings: no saccades to the right and a limited range of right gaze, but the head-impulse VOR in that direction is preserved (the eyes move on a doll's-head manoeuvre).",
+  why:'No voluntary rightward saccades or quick phases and a limited range of right gaze, while the head-impulse VOR toward the same direction of eye movement is preserved, localises to the right PPRF (burst generator) rather than the abducens nucleus.'},
+ {id:'vi',o:'Right abducens nucleus',p:'R abducens nucleus (gaze palsy)',g:'gaze',label:'Right abducens nucleus lesion (gaze palsy, VOR lost)',
+  v:'52-year-old with diabetes and hypertension. Since last night he cannot look to one side and has blurred vision. No headache.',
+  hint:"Findings: no rightward movement of either eye, including the VOR; the doll's-head manoeuvre does not help.",
+  why:'Loss of all conjugate rightward movements, including the VOR, identifies the abducens nucleus (motoneurons and interneurons). With a PPRF lesion the VOR is spared.'},
+ {id:'rim',o:'Rostral interstitial nucleus of the MLF (riMLF), both sides',p:'Bilateral riMLF (vertical saccades)',g:'vert',label:'Bilateral riMLF lesion (vertical saccade palsy)',
+  v:'62-year-old with atrial fibrillation. Over a day he has become sleepy and has difficulty moving his eyes up and down.',
+  hint:'Findings: vertical saccades are slow while horizontal saccades are fast and normal.',
+  why:'Selectively slowed vertical (and torsional) saccades with normal horizontal saccades localise to the riMLF on both sides.'},
+ {id:'pc',o:'Posterior commissure (dorsal midbrain)',p:'Posterior commissure (Parinaud: upgaze palsy)',g:'vert',label:'Posterior commissure / dorsal midbrain (Parinaud syndrome)',
+  v:'24-year-old with morning headaches, nausea and vomiting for two months. He now has difficulty looking upward and tips his head back to see things.',
+  hint:'Findings: upgaze range is very limited, upward saccades and upward VOR drive are reduced, downward movements are normal.',
+  why:'The range of upgaze collapses, the upward vestibular drive is reduced while downward is spared, and vertical saccade speed is normal. Dorsal midbrain: posterior commissure (Parinaud).'},
+ {id:'opn',o:'Omnipause neurons',p:'Omnipause neuron lesion (opsoclonus, slow saccades)',g:'osc',label:'Omnipause neuron lesion (opsoclonus)',
+  v:'34-year-old two weeks after a viral illness, with blurred, jumbled vision, unsteadiness and a feeling of internal jerkiness. No weakness.',
+  hint:'Findings: continuous multidirectional back-to-back saccades without intersaccadic gaps, present in the dark as well (opsoclonus).',
+  why:'Continuous, multidirectional, conjugate back-to-back saccades without an intersaccadic interval that persist in the dark are opsoclonus: disinhibition of the burst generators by loss of the omnipause neurons. A smaller loss gives horizontal flutter.'},
+ {id:'mfc',o:'Medial frontal cortex',p:'Medial frontal cortex lesion',g:'cortex',label:'Medial frontal cortex (SEF / ACC) lesion',
+  v:'59-year-old man who, since a stroke last week, speaks and moves little and acts impulsively when given instructions.',
+  hint:'Findings: reflexive saccades, pursuit and VOR are normal; many antisaccade errors (looks at the stimulus) and delayed voluntary initiation.',
+  why:'Reflexive saccades, pursuit and VOR are normal, but there are many antisaccade errors (directional errors toward the stimulus) and delayed voluntary initiation: medial frontal cortex.'},
+ {id:'bg',o:'Basal ganglia',p:'Parkinsonian (basal ganglia)',g:'cortex',label:'Basal ganglia disease (parkinsonian)',
+  v:'74-year-old with three years of slowness, a soft voice and a shuffling gait. Reading is difficult because he loses his place.',
+  hint:'Findings: square-wave jerks on fixation, hypometric slow-to-start voluntary saccades, antisaccade errors and poor convergence.',
+  why:'Square-wave jerks, hypometria, delayed voluntary (memory) saccades more than reflexive ones, antisaccade errors and reduced convergence fit basal ganglia dysfunction (SNr disinhibition of the colliculus).'},
+ ];
+ const GL={per:'peripheral / medullary',ino:'INO',cb:'cerebellum / integrator',mid:'midbrain',cortex:'cortex / thalamus / BG',eyefield:'saccade centres',gaze:'gaze palsy',vert:'vertical gaze',osc:'saccadic oscillation'};
+ let Q=null;const body=()=>$('qBody');
+ function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+ function lock(on){window.__quizLock=on;$('lescard').classList.toggle('qlock',on);$('anatBtn').disabled=on;$('mathBtn').disabled=on;for(const b of document.querySelectorAll('#tabs button')){if(['rehab','fit','about'].includes(b.dataset.p)){b.disabled=on;b.style.opacity=on?.4:'';}}if(on){const cur=document.querySelector('#tabs button.on');if(cur&&cur.disabled)document.querySelector('#tabs [data-p=quiz]').click();}try{drawAll();drawPath();}catch(e){}}
+ function start(){const n=+$('qN').value;const pick=shuffle(CASES).slice(0,n);
+  Q={i:0,score:0,items:pick.map(c=>{const near=shuffle(CASES.filter(x=>x.id!==c.id&&x.g===c.g)),far=shuffle(CASES.filter(x=>x.id!==c.id&&x.g!==c.g));
+    const d=near.concat(far).slice(0,3);return {c,opts:shuffle([c].concat(d)),ans:null,hint:false};}),done:false};show();}
+ function loadCase(c){les=VM.presetLesions(c.p);$('comp').value=0;$('compV').textContent='0%';window.__dyn=0;syncUI();
+  $('test').value='live';modeChange();$('hRoll').value=0;$('hYaw').value=0;$('hPitch').value=0;run();}
+ function intro(){body().innerHTML='<div class="note" style="line-height:1.4"><b>Case-based quiz.</b> Each question gives only a short history, with no examination findings. The simulated patient is loaded with a hidden lesion: examine him or her with the bedside tests (finger, head impulses, convergence), the other tests in the Test menu, or the full examination in the Exam tab, then choose the most likely lesion. The lesion panel, anatomy, pathway colours and automatic interpretation stay hidden until you answer; afterwards the lesion is revealed so you can explore it.</div><div class="row"><label>Questions <select id="qN"><option>5</option><option selected>10</option><option>15</option><option>'+CASES.length+'</option></select></label><button class="pri" id="qStart">Start quiz</button></div>';
+  $('qStart').onclick=start;lock(false);}
+ function show(){if(!Q)return intro();const it=Q.items[Q.i];
+  if(Q.i>=Q.items.length){lock(false);const miss=Q.items.filter(x=>x.ans!==x.c.id);
+   body().innerHTML='<div class="qbox"><b>Finished: '+Q.score+' / '+Q.items.length+' correct.</b></div>'+(miss.length?'<div><b>To review</b><ul>'+miss.map(x=>'<li>'+x.c.label+(x.ans?' (you chose: '+CASES.find(y=>y.id===x.ans).label+')':'')+'</li>').join('')+'</ul></div>':'<div class="note">No errors.</div>')+'<div class="row"><button class="pri" id="qAgain">New quiz</button></div>';
+   $('qAgain').onclick=()=>{Q=null;intro();};return;}
+  const c=it.c;if(!it.loaded){loadCase(c);it.loaded=true;}lock(it.ans===null);
+  let h='<div class="note"><b>Question '+(Q.i+1)+' / '+Q.items.length+'</b> · score '+Q.score+'</div><div class="qbox">'+c.v+'</div>'+
+   '<div class="note">The history gives no signs and no location. Examine the simulated patient yourself (bedside tests, Test menu, Exam tab) to find them, then choose the lesion. Use Hint if you want the key findings.</div>';
+  h+=it.opts.map(o=>{let cl='qopt';if(it.ans!==null){if(o.id===c.id)cl+=' ok';else if(o.id===it.ans)cl+=' bad';}else if(it.sel===o.id)cl+=' sel';
+    return '<label class="'+cl+'"><input type="radio" name="qo" value="'+o.id+'" '+(it.sel===o.id?'checked':'')+(it.ans!==null?' disabled':'')+'> '+o.o+'</label>';}).join('');
+  if(it.ans===null){h+='<div class="row"><button id="qHint">Hint</button><button class="pri" id="qSub">Submit answer</button></div>'+(it.hint?'<div class="qbox" style="border-color:#c9772a;background:#fdf4ea"><b>Hint, what the examination shows:</b> '+c.hint+'</div>':'');}
+  else{const ok=it.ans===c.id;h+='<div class="qbox" style="border-color:'+(ok?'#2e8b57':'#c0392b')+'"><b>'+(ok?'Correct.':'Not quite: the answer is '+c.label+'.')+'</b><br>'+c.why+'</div>'+
+    '<div class="note">The lesion is now revealed in the Virtual lesions panel and the Anatomy page; the simulated patient stays loaded so you can examine it again and see the same findings with the interpretation switched on (Exam tab).</div>'+
+    '<div class="row"><button class="pri" id="qNext">'+(Q.i+1<Q.items.length?'Next question':'Finish')+'</button></div>';}
+  body().innerHTML=h;
+  for(const r of body().querySelectorAll('input[name=qo]'))r.onchange=()=>{it.sel=r.value;for(const l of body().querySelectorAll('.qopt'))l.classList.remove('sel');r.parentElement.classList.add('sel');};
+  if(it.ans===null){$('qHint').onclick=()=>{it.hint=true;show();};
+   $('qSub').onclick=()=>{if(!it.sel){alert('Choose an answer first.');return;}it.ans=it.sel;if(it.ans===c.id)Q.score++;lock(false);show();};}
+  else $('qNext').onclick=()=>{Q.i++;show();};}
+ $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.p==='quiz'&&!Q)intro();});
+ intro();
+ window.__quiz={CASES,start:()=>{$('qN').value='5';start();},get Q(){return Q;}};
+})();
+/* ---------- rehabilitation tab ---------- */
+(function(){
+ const R=VM.REHAB,keys=Object.keys(R),cols=['#8a8f98','#2a7d94','#c9772a','#b0462f','#6a4fa0','#2e8b57'];
+ $('rhProg').innerHTML=keys.map(k=>'<option value="'+k+'"'+(k==='gaze2'?' selected':'')+'>'+R[k].n+'</option>').join('');
+ let sim=null;
+ function dose(k){return R[k].ex?+$('rhDose').value:0;}
+ function chart(){const cv=$('rhCv'),{c,W,H}=sizeCv(cv,440,230),wk=+$('rhWk').value;c.clearRect(0,0,W,H);c.fillStyle='#fbfaf7';c.fillRect(0,0,W,H);
+  const x0=40,x1=W-10,y0=H-30,y1=14,X=w=>x0+(x1-x0)*w/wk,Y=v=>y0-(y0-y1)*v;
+  c.font='11.5px system-ui';c.strokeStyle='#dcd8ce';c.fillStyle='#4b5563';c.textAlign='right';
+  for(let v=0;v<=1.001;v+=0.25){c.beginPath();c.moveTo(x0,Y(v));c.lineTo(x1,Y(v));c.stroke();c.fillText((100*v).toFixed(0)+'%',x0-4,Y(v)+4);}
+  c.textAlign='center';for(let w=0;w<=wk;w+=(wk>13?4:2)){c.fillText(w,X(w),H-14);}c.fillText('weeks after onset',(x0+x1)/2,H-2);
+  keys.forEach((k,i)=>{for(const which of ['ks','kd']){c.beginPath();c.strokeStyle=cols[i];c.lineWidth=which==='ks'?2.4:1.6;c.setLineDash(which==='ks'?[]:[5,4]);
+    for(let w=0;w<=wk;w+=0.25){const v=VM.rehabCurve(k,w,dose(k))[which];w?c.lineTo(X(w),Y(v)):c.moveTo(X(w),Y(v));}c.stroke();}});
+  c.setLineDash([]);const sw=+$('rhSel').value;c.strokeStyle='#1d2430';c.lineWidth=1;c.beginPath();c.moveTo(X(sw),y1);c.lineTo(X(sw),y0);c.stroke();
+  $('rhLegend').innerHTML='Solid = static compensation κ (resting signs); dashed = dynamic VOR-gain restoration. '+keys.map((k,i)=>'<span style="color:'+cols[i]+'">■</span> '+R[k].n).join(' · ');}
+ function setSel(){const wk=+$('rhWk').value;$('rhSel').max=wk;if(+$('rhSel').value>wk)$('rhSel').value=wk;$('rhSelV').textContent=$('rhSel').value;$('rhWkV').textContent=wk;$('rhDoseV').textContent=$('rhDose').value;chart();}
+ for(const id of ['rhDose','rhWk','rhSel'])$(id).oninput=()=>{setSel();if(id==='rhSel')table();};
+ $('rhProg').onchange=()=>{table();};
+ function table(){const k=$('rhProg').value,wk=+$('rhSel').value,c=VM.rehabCurve(k,wk,dose(k));
+  $('rhTab').innerHTML='<div class="note"><b>'+R[k].n+'</b> at week '+wk+': static compensation '+(100*c.ks).toFixed(0)+' %, VOR-gain restoration '+(100*c.kd).toFixed(0)+' %.'+(sim?' Click “Simulate” to refresh the exam table below.':'')+'</div>'+(sim?sim:'');}
+ $('rhRun').onclick=()=>{const les=window.__app.les,k=$('rhProg').value,wk=+$('rhWk').value,view=$('viewEye').value;
+  const pts=[0,1,2,4,8,wk].filter((v,i,a)=>v<=wk&&a.indexOf(v)===i);let rows=[],i=0;$('rhTab').innerHTML='<div class="note">Running…</div>';
+  const H0=VM.exam(VM.blank(),{view});
+  const f=(v,d)=>Number(v).toFixed(d);const step=()=>{if(i>=pts.length){
+     sim='<table class="ex"><tr><th>Week</th><th>κ static</th><th>VOR-gain restoration</th><th>Spont. SPV dark (°/s)</th><th>SVV bias (°)</th><th>HIT gain R / L</th></tr>'+rows.join('')+'</table><div class="note">Healthy reference: SPV 0, SVV 0, HIT gain '+f(H0.hit.R.g,2)+' / '+f(H0.hit.L.g,2)+'.</div>';table();return;}
+    const w=pts[i++],c=VM.rehabCurve(k,w,dose(k)),X=VM.exam(les,{comp:c.ks,dyn:c.kd,view});
+    rows.push('<tr><td>'+w+'</td><td>'+Math.round(100*c.ks)+' %</td><td>'+Math.round(100*c.kd)+' %</td><td>'+f(X.snH,1)+'</td><td>'+f(X.svv0,1)+'</td><td>'+f(X.hit.R.g,2)+' / '+f(X.hit.L.g,2)+'</td></tr>');
+    $('rhTab').innerHTML='<div class="note">Running… week '+w+'</div>';setTimeout(step,10);};
+  step();};
+ $('rhApply').onclick=()=>{const k=$('rhProg').value,c=VM.rehabCurve(k,+$('rhSel').value,dose(k));$('comp').value=Math.round(100*c.ks);$('compV').textContent=$('comp').value+'%';window.__dyn=c.kd;lesChanged();};
+ $('comp').addEventListener('input',()=>{});
+ setSel();table();
+ document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.p==='rehab')setTimeout(setSel,30);});
+})();
+/* ---- movable / resizable panels ---- */
+(function(){
+ const app=document.querySelector('.app'),cols=[...app.children].filter(e=>e.tagName==='DIV'&&!e.classList.contains('split'));
+ const home=[];cols.forEach((c,ci)=>[...c.children].forEach(k=>home.push([k,ci])));
+ const cards=[...app.querySelectorAll('.card')];
+ for(const c of cards){
+  const h=c.querySelector(':scope>h3');h.classList.add('bar');const t=h.textContent;
+  h.innerHTML='<span class="gi">⠿</span><span class="tt"></span><button class="cb" title="Collapse / expand">▾</button>';h.querySelector('.tt').textContent=t;h.title='Drag this title bar to move the panel';
+  h.querySelector('.cb').addEventListener('pointerdown',e=>e.stopPropagation());
+  h.querySelector('.cb').addEventListener('click',e=>{e.stopPropagation();c.classList.toggle('collapsed');e.target.textContent=c.classList.contains('collapsed')?'▸':'▾';redrawAll();});
+  const r=document.createElement('div');r.className='rsz';r.textContent='⋯';r.title='Drag to resize height';c.appendChild(r);
+  let on=false,y0=0,h0=0;
+  r.addEventListener('pointerdown',ev=>{on=true;r.setPointerCapture(ev.pointerId);y0=ev.clientY;h0=c.getBoundingClientRect().height;ev.preventDefault();});
+  r.addEventListener('pointermove',ev=>{if(!on)return;c.style.height=Math.max(60,h0+ev.clientY-y0)+'px';c.style.flex='0 0 auto';});
+  const up=()=>{if(on){on=false;redrawAll();}};r.addEventListener('pointerup',up);r.addEventListener('pointercancel',up);
+ }
+ let drag=null,mark=document.createElement('div');mark.className='dropmark';
+ app.addEventListener('pointerdown',ev=>{const g=ev.target.closest('h3.bar');if(!g||ev.button>0)return;const card=g.parentElement;g.setPointerCapture(ev.pointerId);drag={card,g,id:ev.pointerId,x0:ev.clientX,y0:ev.clientY};document.body.classList.add('dragmode');ev.preventDefault();});
+ app.addEventListener('pointermove',ev=>{if(!drag||ev.pointerId!==drag.id)return;
+   if(!drag.on){if(Math.hypot(ev.clientX-drag.x0,ev.clientY-drag.y0)<5)return;drag.on=true;drag.card.classList.add('dragging');}
+   drag.card.style.transform='translate('+(ev.clientX-drag.x0)+'px,'+(ev.clientY-drag.y0)+'px)';
+   let col=null;for(const c of cols){const r=c.getBoundingClientRect();if(ev.clientX>=r.left&&ev.clientX<=r.right){col=c;break;}}
+   if(!col){col=cols.reduce((b,c)=>{const r=c.getBoundingClientRect();const d=Math.abs(ev.clientX-(r.left+r.right)/2);return !b||d<b[1]?[c,d]:b;},null)[0];}
+   let before=null;for(const k of col.children){if(k===mark||k===drag.card||k.classList.contains('split'))continue;const r=k.getBoundingClientRect();if(ev.clientY<r.top+r.height/2){before=k;break;}}
+   col.insertBefore(mark,before);
+   const sc=ev.clientY<70?-14:(ev.clientY>innerHeight-60?14:0);if(sc){col.scrollTop+=sc;window.scrollBy(0,sc);}});
+ const end=ev=>{if(!drag||ev.pointerId!==drag.id)return;const d=drag;drag=null;document.body.classList.remove('dragmode');d.card.style.transform='';d.card.classList.remove('dragging');
+   if(d.on&&mark.parentElement)mark.parentElement.insertBefore(d.card,mark);mark.remove();redrawAll();};
+ app.addEventListener('pointerup',end);app.addEventListener('pointercancel',end);
+ $('layoutBtn').onclick=()=>{for(const [k,ci] of home){cols[ci].appendChild(k);k.style.height='';k.style.flex='';k.classList.remove('collapsed');}app.style.setProperty('--c1','300px');app.style.setProperty('--c3','470px');placeSplit();redrawAll();};
+ const sp1=document.createElement('div'),sp2=document.createElement('div');sp1.className=sp2.className='split';app.appendChild(sp1);app.appendChild(sp2);
+ function placeSplit(){const r=app.getBoundingClientRect(),c=cols.map(x=>x.getBoundingClientRect());sp1.style.left=(c[0].right-r.left+5)+'px';sp2.style.left=(c[2].left-r.left-5)+'px';}
+ function bindSplit(sp,which){let on=false,x0=0,w0=0;
+  sp.addEventListener('pointerdown',ev=>{on=true;sp.setPointerCapture(ev.pointerId);sp.classList.add('on');x0=ev.clientX;w0=cols[which].getBoundingClientRect().width;ev.preventDefault();});
+  sp.addEventListener('pointermove',ev=>{if(!on)return;const dx=ev.clientX-x0,W=app.getBoundingClientRect().width;
+    let w=which===0?w0+dx:w0-dx;w=Math.max(220,Math.min(W*0.5,w));app.style.setProperty(which===0?'--c1':'--c3',w+'px');placeSplit();redrawAll();});
+  const up=()=>{on=false;sp.classList.remove('on');};sp.addEventListener('pointerup',up);sp.addEventListener('pointercancel',up);}
+ bindSplit(sp1,0);bindSplit(sp2,2);
+ function redrawAll(){try{drawAll();drawPath();}catch(e){}placeSplit();}
+ window.addEventListener('resize',()=>{placeSplit();});setTimeout(placeSplit,50);
+ if(window.ResizeObserver){const ro=new ResizeObserver(()=>{try{drawAll();drawPath();}catch(e){}});for(const id of ['traces','cartoon','path'])ro.observe($(id));}
+})();
+window.__app={showPage,get les(){return les;},set les(v){les=v;syncUI();},run,runExam,runSVV,get sim(){return sim;},live,setT(t){pb.t=t;drawAll();},drawAll,modeChange,liveAdvance,startLive};
+})();
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+</script></body></html>

@@ -29,5 +29,8 @@ Source is in `src/` (`app.html` interface, `model.js` simulation, `math.html` ma
 ## Deploy
 Pushing to `main` runs the self-test, builds, and publishes `dist/` to GitHub Pages (Settings → Pages → Source: GitHub Actions). Any static host also works: serve the contents of `dist/`.
 
+## License and citation
+Licensed under [Creative Commons Attribution 4.0 (CC BY 4.0)](LICENSE). You may share and adapt it, including commercially, if you credit the author: A.T. Prabhakar, E-MoSim (Eye movements simulator), Christian Medical College Vellore, https://github.com/cogneuro-rgb/e-mosim.
+
 ## Limitations
 Lesion–sign mappings are phenomenological. Basal ganglia, medial frontal and vertical/torsional VOR effects are simplified. Literature references on the mathematics page were written from memory and should be checked before citation.

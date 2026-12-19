@@ -4,6 +4,8 @@ E-MoSim is an eye movement simulator built to improve clinical understanding and
 
 **Teaching and research model, not a diagnostic tool.** Lesion effects are simplified, with sizes taken from typical published ranges and not fitted to patient data.
 
+**Live app:** [https://cogneuro-rgb.github.io/e-mosim/](https://cogneuro-rgb.github.io/e-mosim/)
+
 ## Features
 - Virtual lesions at about 30 sites, with presets (neuritis, pontine and midbrain INO, WEBINO, PPRF and abducens palsy, Parinaud, opsoclonus, cerebellar, basal ganglia, cortical lesions and more)
 - Live bedside exam with a cartoon face: finger, head impulses, convergence, light on and off

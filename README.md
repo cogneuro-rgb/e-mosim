@@ -31,6 +31,11 @@ Source is in `src/` (`app.html` interface, `model.js` simulation, `math.html` ma
 ## Deploy
 Pushing to `main` runs the self-test, builds, and publishes `dist/` to GitHub Pages (Settings → Pages → Source: GitHub Actions). Any static host also works: serve the contents of `dist/`.
 
+## Authors and contributors
+- **A.T. Prabhakar** — concept, clinical design and development. Professor of Neurology, Department of Neurological Sciences, Christian Medical College Vellore; lead, Cognitive Neuroscience and Clinical Phenomenology (COPHE) Laboratory. ORCID: [0000-0003-2008-1808](https://orcid.org/0000-0003-2008-1808)
+
+Additional contributors are welcome; see the commit history.
+
 ## License and citation
 Licensed under [Creative Commons Attribution 4.0 (CC BY 4.0)](LICENSE). You may share and adapt it, including commercially, if you credit the author: A.T. Prabhakar, E-MoSim (Eye movements simulator), Christian Medical College Vellore, https://github.com/cogneuro-rgb/e-mosim.
 

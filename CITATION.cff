@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use E-MoSim, please cite it as below."
+title: "E-MoSim: Eye movements simulator"
+type: software
+authors:
+  - family-names: Prabhakar
+    given-names: A.T.
+    orcid: "https://orcid.org/0000-0003-2008-1808"
+    affiliation: "Department of Neurological Sciences, Christian Medical College Vellore, India"
+repository-code: "https://github.com/cogneuro-rgb/e-mosim"
+url: "https://cogneuro-rgb.github.io/e-mosim/"
+license: CC-BY-4.0
+abstract: "An eye movement simulator for clinical understanding and training: a virtual patient with lesions of the vestibular and eye-movement pathways."

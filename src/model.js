@@ -15,6 +15,8 @@ const SITES = [
   { k: 'MLF',  n: 'MLF — pons (posterior INO)',    lat: true,  g: 'Brainstem: vestibular / gaze' },
   { k: 'MLFM', n: 'MLF — midbrain (anterior INO)', lat: true,  g: 'Brainstem: vestibular / gaze' },
   { k: 'VI',   n: 'Abducens nucleus (VI)',        lat: true,  g: 'Brainstem: vestibular / gaze' },
+  { k: 'N3N',  n: 'Oculomotor nucleus (III)',      lat: true,  g: 'Ocular motor nerves' },
+  { k: 'N4N',  n: 'Trochlear nucleus (IV)',        lat: true,  g: 'Ocular motor nerves' },
   { k: 'N3',   n: 'Oculomotor nerve (III): motor',  lat: true,  g: 'Ocular motor nerves' },
   { k: 'N3P',  n: 'Oculomotor nerve (III): pupil fibres', lat: true, g: 'Ocular motor nerves' },
   { k: 'N4',   n: 'Trochlear nerve (IV)',         lat: true,  g: 'Ocular motor nerves' },
@@ -68,6 +70,8 @@ const PRESETS = {
   'R oculomotor (III) nerve palsy, pupil-sparing (microvascular)': { N3: { R: 1 } },
   'R oculomotor (III) nerve palsy, pupil-involving (compressive)': { N3: { R: 1 }, N3P: { R: 1 } },
   'R trochlear (IV) nerve palsy': { N4: { R: 1 } },
+  'R trochlear nucleus (contralateral L superior oblique palsy)': { N4N: { R: 1 } },
+  'R oculomotor nucleus (R III palsy, bilateral ptosis, L elevation weak)': { N3N: { R: 1 } },
   'R abducens (VI) nerve palsy': { N6: { R: 1 } },
 };
 function presetLesions(name) {
@@ -173,8 +177,13 @@ function derive(les, opt) {
   D.vgEye = { R: (1 - 0.9 * S('MLFM', 'R')) * (1 - 0.95 * S('N3', 'R')), L: (1 - 0.9 * S('MLFM', 'L')) * (1 - 0.95 * S('N3', 'L')) };   // III nerve: the medial rectus of that eye cannot converge
   D.dnS = { R: mlf('L'), L: mlf('R') };   // dissociated abducting-eye nystagmus strength // abducting eye overshoot (contralateral MLF)
   const n = (k) => ({ R: S(k, 'R'), L: S(k, 'L') });
-  D.n3 = n('N3'); D.n3p = n('N3P'); D.n4 = n('N4'); D.n6 = n('N6');
-  D.ptosis = { R: 0.85 * D.n3.R, L: 0.85 * D.n3.L }; D.pupil = { R: D.n3p.R, L: D.n3p.L };   // lid drop and pupil dilation (display; pupil involvement separates compressive from microvascular III palsy)
+  // nuclei: the III nucleus lesion gives an ipsilateral complete III palsy, a weak contralateral superior rectus (crossed fibres) and bilateral ptosis (central caudal nucleus);
+  // the IV nucleus is crossed, so its lesion paralyses the CONTRALATERAL superior oblique
+  D.n3 = { R: Math.max(S('N3', 'R'), S('N3N', 'R')), L: Math.max(S('N3', 'L'), S('N3N', 'L')) };
+  D.srWeak = { R: S('N3N', 'L'), L: S('N3N', 'R') };
+  D.n3p = n('N3P'); D.n4 = { R: Math.max(S('N4', 'R'), S('N4N', 'L')), L: Math.max(S('N4', 'L'), S('N4N', 'R')) }; D.n6 = n('N6');
+  const nucPt = Math.max(S('N3N', 'R'), S('N3N', 'L'));
+  D.ptosis = { R: Math.max(0.85 * D.n3.R, 0.85 * nucPt), L: Math.max(0.85 * D.n3.L, 0.85 * nucPt) }; D.pupil = { R: D.n3p.R, L: D.n3p.L };   // lid drop and pupil dilation (display; pupil involvement separates compressive from microvascular III palsy)
   D.rimLimU = 45 * (1 - comb([[b_, 0.95], [a_, 0.3]])); D.rimLimD = 45 * (1 - comb([[b_, 0.95], [a_, 0.55]]));   // saccadic (burst) vertical reach; pursuit and VOR can still carry the eyes (supranuclear)
   D.viScale = { R: 1 - 0.95 * S('VI', 'R'), L: 1 - 0.95 * S('VI', 'L') };
   // HGF (cortical) parameters
@@ -283,7 +292,7 @@ function makeEngine(les, opt) {
   const dt = opt.dt || DT;
   let LES = les, D = derive(les, opt);
   const S = (k, sd) => clamp((LES[k] && LES[k][sd]) || 0, 0, 1);
-  const pareses = (e) => S('N3', e) + S('N4', e) + S('N6', e);
+  const pareses = (e) => D.n3[e] + D.n4[e] + D.n6[e];
   const pickView = () => (opt.view && opt.view !== 'auto') ? opt.view : (Math.abs(pareses('R') - pareses('L')) > 0.05) ? (pareses('R') > pareses('L') ? 'L' : 'R') : (comb([[S('MLF', 'R'), 1], [S('MLFM', 'R'), 1]]) > comb([[S('MLF', 'L'), 1], [S('MLFM', 'L'), 1]]) ? 'L' : 'R');
   let view = pickView();
   const sacs = [];
@@ -443,10 +452,13 @@ function makeEngine(les, opt) {
         const mhC = gV * mV + gS * mS, adC = Math.max(0, -sg * mhC), abC = Math.max(0, sg * mhC);   // commanded adduction / abduction of this eye
         const offH = sg * (-16 * n6 * Math.max(0, 1 - adC / 16) + 18 * n3 * Math.max(0, 1 - abC / 18));   // rest deviation fades as the paretic eye is driven into the opposite field (incomitance)
         const downDeg = Math.max(0, -NI.v), intDemand = e === 'R' ? Math.max(0, -oc) : Math.max(0, oc);   // intorsion demanded by head tilt toward this side (Bielschowsky)
-        const offV = -6 * n3 + n4 * (7 + 0.10 * addDeg + 0.25 * downDeg * clamp(addDeg / 20, 0.3, 1.5) + 2.0 * intDemand);
+        const offV = -6 * n3 + n4 * (7 + 0.10 * addDeg + 2.0 * intDemand);
         const offT = sg * (4 * n3 * -1 + 8 * n4);
         const mh = gV * mV + gS * mS + offH;
-        const mv = (NI.v + tauP * (vvS + vbV)) * (1 - 0.9 * n3) + (e === 'R' ? D.skewR : D.skewL) + offV;
+        let mv0 = NI.v + tauP * (vvS + vbV);
+        if (mv0 < 0) mv0 *= 1 - 0.85 * n4 * clamp(addDeg / 20, 0, 1);            // IV: the superior oblique is the main depressor of the ADDUCTED eye (depression in abduction is carried by the inferior rectus)
+        else mv0 *= 1 - 0.9 * D.srWeak[e];                                          // III nucleus: contralateral superior rectus
+        const mv = mv0 * (1 - 0.9 * n3) + (e === 'R' ? D.skewR : D.skewL) + offV;
         const mt = NI.t + tauP * (vtS + vbT) + oc + D.otrTors + offT;
         const x = E[e]; x.h += dt * (mh - x.h) / tauP; x.v += dt * (mv - x.v) / tauP; x.t += dt * (mt - x.t) / tauP;
       }
@@ -564,6 +576,7 @@ function exam(les, opt) {
     X.dev0 = { h: g[0].Rh - g[0].Lh, v: g[0].Rv - g[0].Lv, t: g[0].Rt - g[0].Lt };   // R minus L: h < 0 esotropia, h > 0 exotropia; v > 0 right hypertropia
     X.mot = { R: { abd: f(g[1].Rh, 20), add: f(-g[2].Rh, 20), up: f(g[3].Rv, 15), dn: f(-g[4].Rv, 15) },
               L: { abd: f(-g[2].Lh, 20), add: f(g[1].Lh, 20), up: f(g[3].Lv, 15), dn: f(-g[4].Lv, 15) } };
+    X.mot.R.dnAdd = f(g[0].Rv - g[8].Rv, -g[8].v); X.mot.R.dnAbd = f(g[0].Rv - g[7].Rv, -g[7].v); X.mot.L.dnAdd = f(g[0].Lv - g[7].Lv, -g[7].v); X.mot.L.dnAbd = f(g[0].Lv - g[8].Lv, -g[8].v);   // depression in down-and-in vs down-and-out gaze, relative to the demand
     X.vDevDown = { R: g[7].Rv - g[7].Lv, L: g[8].Rv - g[8].Lv };   // vertical deviation in down-gaze to the right (left eye adducted) / left (right eye adducted)
     X.vDevUp = { R: g[5].Rv - g[5].Lv, L: g[6].Rv - g[6].Lv };
     X.vDevSide = { R: g[1].Rv - g[1].Lv, L: g[2].Rv - g[2].Lv };
@@ -775,7 +788,9 @@ function selfTest() {
       T('III palsy: ptosis R', N3.ptosis.R, 0.5, 1, ''); T('III palsy: pupil dilation R (compressive)', N3.pupil.R, 0.5, 1, ''); T('III palsy: exotropia R eye (deg)', N3.dev0.h, 10, 30, 'deg');
       const N3s = exam(presetLesions('R oculomotor (III) nerve palsy, pupil-sparing (microvascular)'), {}); T('III palsy, pupil-sparing: pupil normal', N3s.pupil.R, 0, 0.05, '');
       const N4 = exam(presetLesions('R trochlear (IV) nerve palsy'), {});
-      T('IV palsy: R hypertropia (deg)', N4.dev0.v, 2.5, 8, 'deg'); T('IV palsy: R extorsion (deg)', N4.dev0.t, 3, 8, 'deg'); T('IV palsy: vertical deviation larger in L gaze than R gaze (deg)', N4.vDevSide.L - N4.vDevSide.R, 0.5, 8, 'deg'); T('IV palsy: Bielschowsky, larger vertical deviation with R tilt than L tilt (deg)', N4.bielsch.pos - N4.bielsch.neg, 1, 15, 'deg'); T('IV palsy: no ptosis', N4.ptosis.R, 0, 0.05, '');
+      T('IV palsy: R hypertropia (deg)', N4.dev0.v, 2.5, 8, 'deg'); T('IV palsy: R extorsion (deg)', N4.dev0.t, 3, 8, 'deg'); T('IV palsy: vertical deviation larger in L gaze than R gaze (deg)', N4.vDevSide.L - N4.vDevSide.R, 0.5, 8, 'deg'); T('IV palsy: Bielschowsky, larger vertical deviation with R tilt than L tilt (deg)', N4.bielsch.pos - N4.bielsch.neg, 1, 15, 'deg'); T('IV palsy: no ptosis', N4.ptosis.R, 0, 0.05, ''); T('IV palsy: R depression in adduction limited relative to abduction', N4.mot.R.dnAdd / N4.mot.R.dnAbd, -1, 0.6, ''); T('IV palsy: L eye depression in adduction normal', N4.mot.L.dnAdd, 0.5, 1.5, '');
+      const N4n = exam(presetLesions('R trochlear nucleus (contralateral L superior oblique palsy)'), {}); T('IV nucleus R: L eye hypertropia (R minus L < 0, deg)', N4n.dev0.v, -8, -2.5, 'deg'); T('IV nucleus R: R eye spared (depression in adduction)', N4n.mot.R.dnAdd, 0.5, 1.5, '');
+      const N3n = exam(presetLesions('R oculomotor nucleus (R III palsy, bilateral ptosis, L elevation weak)'), {}); T('III nucleus R: R adduction lost', N3n.mot.R.add, -1, 0.3, ''); T('III nucleus R: bilateral ptosis (L)', N3n.ptosis.L, 0.5, 1, ''); T('III nucleus R: L eye elevation weak, adduction normal', N3n.mot.L.up, -1, 0.4, ''); T('III nucleus R: L eye adduction normal', N3n.mot.L.add, 0.8, 1.2, '');
       const N6 = exam(presetLesions('R abducens (VI) nerve palsy'), {});
       T('VI nerve palsy: R abduction lost', N6.mot.R.abd, -1, 0.25, ''); T('VI nerve palsy: L abduction normal', N6.mot.L.abd, 0.8, 1.2, ''); T('VI nerve palsy: esotropia in primary position (deg)', N6.dev0.h, -30, -8, 'deg'); T('VI nerve palsy: R adduction normal', N6.mot.R.add, 0.8, 1.2, '');
       const V6 = exam(presetLesions('R abducens nucleus (gaze palsy)'), {}); T('VI nucleus: both eyes affected (L eye adduction to R gaze reduced)', V6.mot.L.add, -1, 0.35, ''); }
@@ -830,7 +845,7 @@ function selfTest() {
     for (let i = 2000; i < 4000; i++) { const r = e2.step(i * DT, { yv: 0, pv: 0, rv: 0 }, dark); if (i > 3000) { acc += r.sh; c++; } }
     T('Live lesion switch: nystagmus appears after R labyrinth lesion (SPV)', acc / c, 8, 25, 'deg/s'); }
   // numerical stability at maximal lesions
-  let fin = 1; for (const k of ['LAB', 'VN', 'MLF', 'NI', 'FLOC', 'NOD', 'FAS', 'BG', 'PPRF', 'OPN', 'RIMLF', 'PC', 'SC', 'FEF', 'PEF', 'INC', 'VI', 'N3', 'N3P', 'N4', 'N6']) { const L = blank(); L[k].L = 1; L[k].R = 1;
+  let fin = 1; for (const k of ['LAB', 'VN', 'MLF', 'NI', 'FLOC', 'NOD', 'FAS', 'BG', 'PPRF', 'OPN', 'RIMLF', 'PC', 'SC', 'FEF', 'PEF', 'INC', 'VI', 'N3', 'N3P', 'N4', 'N6', 'N3N', 'N4N']) { const L = blank(); L[k].L = 1; L[k].R = 1;
     for (const p of ['spont_fix', 'saccade', 'hit', 'pursuit', 'vsac', 'memsac', 'antisac']) { const O = simulate(protocol(p), L, {}); for (const a of [O.Rh, O.Lh, O.Rv, O.Rt, O.sh]) for (let i = 0; i < O.n; i += 7) if (!isFinite(a[i]) || Math.abs(a[i]) > 400) fin = 0; } }
   T('Numerical stability: finite and bounded under every bilateral lesion', fin, 1, 1);
   return rows;

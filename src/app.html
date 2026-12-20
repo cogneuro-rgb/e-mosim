@@ -475,8 +475,7 @@ function drawCartoon(){
   {const dv=f.R.v-f.L.v, dt=f.R.t-f.L.t; // vertical misalignment and cyclo-rotation guides (from model output)
    if(Math.abs(dv)>1.2||Math.abs(dt)>2.5){
     const yR=-28+fy-Math.sin((f.hp+f.R.v)*D2R)*40, yL=-28+fy-Math.sin((f.hp+f.L.v)*D2R)*40;
-    c.save();c.setLineDash([5,4]);c.lineWidth=1.6;c.strokeStyle='#d62828';
-    if(Math.abs(dv)>1.2){c.beginPath();c.moveTo(-72+fx-70,yR);c.lineTo(-72+fx+70,yR);c.stroke();c.beginPath();c.moveTo(72+fx-70,yL);c.lineTo(72+fx+70,yL);c.stroke();}
+    c.save();
     c.setLineDash([]);c.fillStyle='#b01e1e';c.font='700 13px system-ui';c.textAlign='center';
     const pill=(t,x)=>{const tw=c.measureText(t).width;c.fillStyle='rgba(255,255,255,.92)';c.fillRect(x-tw/2-5,56+fy,tw+10,20);c.fillStyle='#b01e1e';c.fillText(t,x,71+fy);};
     if(Math.abs(dv)>1.2)pill((dv>0?'R':'L')+' hypertropia '+Math.abs(dv).toFixed(1)+'°',-72+fx);if(Math.abs(dt)>2.5)pill((dt>0?'R':'L')+' extorsion '+Math.abs(dt).toFixed(1)+'°',72+fx);
@@ -556,12 +555,12 @@ const NODES=[ // key, label, x, y, side(R/L/C)
  ['INC','INC',70,130,'R'],['INC','INC',490,130,'L'],['SC','Sup. coll.',170,130,'R'],['SC','Sup. coll.',390,130,'L'],['PC','Post. comm.',280,130,'C'],
  ['MLFM','MLF midbrain',70,166,'R'],['MLFM','MLF midbrain',490,166,'L'],['MLF','MLF pons',70,202,'R'],['MLF','MLF pons',490,202,'L'],['RIMLF','riMLF',170,202,'R'],['RIMLF','riMLF',390,202,'L'],['OPN','Omnipause',280,202,'C'],
  ['VI','VI nucleus',70,238,'R'],['VI','VI nucleus',490,238,'L'],['PPRF','PPRF',170,238,'R'],['PPRF','PPRF',390,238,'L'],['NI','NPH / MVN',280,238,'C'],
- ['N3','III nerve',170,166,'R'],['N3','III nerve',390,166,'L'],['N6','VI nerve',170,274,'R'],['N6','VI nerve',390,274,'L'],['N4','IV nerve',170,346,'R'],['N4','IV nerve',390,346,'L'],
+ ['N3','III nuc. / nerve',170,166,'R'],['N3','III nuc. / nerve',390,166,'L'],['N6','VI nerve',170,274,'R'],['N6','VI nerve',390,274,'L'],['N4','IV nuc. / nerve',170,346,'R'],['N4','IV nuc. / nerve',390,346,'L'],
  ['VN','Vest. nuc.',70,274,'R'],['VN','Vest. nuc.',490,274,'L'],
  ['FLOC','Flocculus',70,310,'R'],['FLOC','Flocculus',490,310,'L'],['FAS','Fastigial',170,310,'R'],['FAS','Fastigial',390,310,'L'],['NOD','Nodulus',280,310,'C'],
  ['LAB','Labyrinth',70,366,'R'],['LAB','Labyrinth',490,366,'L'],['UTR','Utricle',70,402,'R'],['UTR','Utricle',490,402,'L']];
 const EDGE_DEF=[ // [keyA,sideA,keyB,sideB]; 'S' = same side in a pair, 'X' = opposite side
- ['LAB','S','VN'],['UTR','S','VN'],['VN','S','FLOC'],['VN','S','FAS'],['VN','S','MLF'],['VN','S','VI'],['VI','S','PPRF'],['VI','S','N6'],['MLFM','S','N3'],['VN','X','N4'],['MLF','S','MLFM'],['MLFM','S','INC'],['INC','S','THAL'],['THAL','S','PIVC'],
+ ['LAB','S','VN'],['UTR','S','VN'],['VN','S','FLOC'],['VN','S','FAS'],['VN','S','MLF'],['VN','S','VI'],['VI','S','PPRF'],['VI','S','N6'],['MLFM','S','N3'],['VN','X','N4'],['VN','X','N3'],['INC','S','N3'],['RIMLF','S','N3'],['INC','X','N4'],['RIMLF','X','N4'],['MLF','S','MLFM'],['MLFM','S','INC'],['INC','S','THAL'],['THAL','S','PIVC'],
 ['FEF','S','SC'],['PEF','S','SC'],['SC','X','PPRF'],['SC','S','RIMLF'],['RIMLF','S','INC'],['FEF','S','MFC'],['PIVC','S','MFC'],['BG','FEF'],['BG','SC'],
  ['OPN','PPRF'],['OPN','RIMLF'],['NI','VN'],['PC','INC'],['NOD','VN'],['FLOC','NI'],['PEF','FEF']];
 const EDGES=[];
@@ -570,7 +569,8 @@ const EDGES=[];
     if(e.length===3){const [A,m,B]=e;for(const sd of ['R','L']){const o=sd==='R'?'L':'R';const x=f(A,sd),y=f(B,m==='S'?sd:o);if(x>=0&&y>=0)EDGES.push([x,y]);}}
     else{const [A,B]=e;const sa=NODES.filter(n=>n[0]===A),sb=NODES.filter(n=>n[0]===B);
       for(const na of sa)for(const nb of sb){if(na[4]==='C'||nb[4]==='C'||na[4]===nb[4])EDGES.push([NODES.indexOf(na),NODES.indexOf(nb)]);}}}})();
-function nodeSev(n){if(window.__quizLock)return 0;const k=n[0],sd=n[4];if(sd==='C'){return Math.max(les[k].L,les[k].R);}return les[k][sd];}
+function nodeSev(n){if(window.__quizLock)return 0;const k=n[0],sd=n[4];
+  if(k==='N3'&&sd!=='C')return Math.max(les.N3[sd],les.N3N[sd]);if(k==='N4'&&sd!=='C')return Math.max(les.N4[sd],les.N4N[sd==='R'?'L':'R']);if(sd==='C'){return Math.max(les[k].L,les[k].R);}return les[k][sd];}
 function drawPath(){
   const cv=$('path');if(!cv)return;const {c}=sizeCv(cv,560,446);c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);c.restore();c.save();c.translate(PV.x,PV.y);c.scale(PV.s,PV.s);
   c.strokeStyle='#cfd5da';c.lineWidth=1.5;
@@ -630,7 +630,7 @@ function runExam(){
      R('Memory-guided gain toward R',X.mem.R.gain,H.mem.R.gain,d2,X.mem.R.gain<0.8);R('  … toward L',X.mem.L.gain,H.mem.L.gain,d2,X.mem.L.gain<0.8);
      R('Antisaccade error rate (%)',X.antiErr,H.antiErr,v=>f1(v,0),X.antiErr>20);}
     R('Alignment, primary position: horizontal R–L (°; − eso, + exo)',X.dev0.h,H.dev0.h,d1,Math.abs(X.dev0.h)>2);R('  vertical R–L (°; + R higher)',X.dev0.v,H.dev0.v,d1,Math.abs(X.dev0.v)>1.5);R('  torsion R–L (°)',X.dev0.t,H.dev0.t,d1,Math.abs(X.dev0.t)>2);
-    for(const e of ['R','L']){const q=X.mot[e],h=H.mot[e];R(e+' eye ductions (fraction of 20°/15° asked): abduction',q.abd,h.abd,d2,q.abd<0.7);R('  adduction',q.add,h.add,d2,q.add<0.7);R('  elevation',q.up,h.up,d2,q.up<0.7);R('  depression',q.dn,h.dn,d2,q.dn<0.7);}
+    for(const e of ['R','L']){const q=X.mot[e],h=H.mot[e];R(e+' eye ductions (fraction of 20°/15° asked): abduction',q.abd,h.abd,d2,q.abd<0.7);R('  adduction',q.add,h.add,d2,q.add<0.7);R('  elevation',q.up,h.up,d2,q.up<0.7);R('  depression',q.dn,h.dn,d2,q.dn<0.7);R('  depression when adducted (down-and-in; superior oblique)',q.dnAdd,h.dnAdd,d2,q.dnAdd<0.7);R('  depression when abducted (down-and-out; inferior rectus)',q.dnAbd,h.dnAbd,d2,q.dnAbd<0.7);}
     R('Vertical deviation R–L on gaze right / left (°)',X.vDevSide.R,H.vDevSide.R,d1,Math.abs(X.vDevSide.R)>1.5||Math.abs(X.vDevSide.L)>1.5);R('  down-gaze right / down-gaze left (°)',X.vDevDown.R,H.vDevDown.R,d1,Math.abs(X.vDevDown.R)>1.5||Math.abs(X.vDevDown.L)>1.5);
     R('Vertical deviation with head tilt to R (°)',X.bielsch.pos,H.bielsch.pos,d1,Math.abs(X.bielsch.pos-X.bielsch.neg)>2);R('  with head tilt to L (°)',X.bielsch.neg,H.bielsch.neg,d1,Math.abs(X.bielsch.pos-X.bielsch.neg)>2);
     R('Ptosis R / L eye (fraction of lid covered)',X.ptosis.R,H.ptosis.R,d2,X.ptosis.R>0.1||X.ptosis.L>0.1);R('Pupil dilation R eye (0 = normal, 1 = fixed dilated)',X.pupil.R,H.pupil.R,d2,X.pupil.R>0.1);R('Pupil dilation L eye',X.pupil.L,H.pupil.L,d2,X.pupil.L>0.1);
@@ -649,11 +649,11 @@ function runExam(){
     for(const e of cn.n3){const pu=X.pupil[e];
       F.push('<b>Oculomotor (III) nerve palsy, '+e+' eye</b>: ptosis '+Math.round(100*X.ptosis[e])+' %, eye rests down and out (horizontal '+f1(X.dev0.h)+'°, vertical '+f1(X.dev0.v)+'° R–L), adduction '+Math.round(100*M[e].add)+' %, elevation '+Math.round(100*M[e].up)+' %, depression '+Math.round(100*M[e].dn)+' % of normal, abduction preserved, convergence fails in that eye. '+
        (pu>0.3?'<b>Pupil dilated and unreactive → compressive cause (posterior-communicating aneurysm, uncal herniation, tumour): urgent vascular imaging.</b>':'<b>Pupil spared</b> → a microvascular (diabetic or hypertensive) ischaemic palsy is most likely, but pupil sparing is not absolute early on. ')+
-       'Not an INO: vertical ductions and lid are involved, and the other eye shows no abducting nystagmus.');}
+       'Not an INO: vertical ductions and lid are involved, and the other eye shows no abducting nystagmus.'+(M[oth(e)].up<0.6&&X.ptosis[oth(e)]>0.3?' <b>Weak elevation of the OTHER eye and bilateral ptosis → nuclear (oculomotor nucleus) lesion</b>: the superior rectus subnucleus projects crossed and the levator subnucleus is a single midline structure.':''));}
     for(const e of cn.n6){F.push('<b>Abducens (VI) nerve palsy, '+e+' eye</b>: that eye does not abduct (abduction '+Math.round(100*Math.max(0,M[e].abd))+' % of normal) with esotropia '+f1(-X.dev0.h)+'° in the primary position, worse toward the '+e+' side; the other eye looks normally toward the '+e+' side and the '+e+' eye adducts normally. Because only one eye is affected this is a peripheral (nerve) palsy; a nuclear lesion gives a conjugate gaze palsy of <i>both</i> eyes. Can be a false-localising sign of raised intracranial pressure.');}
     for(const e of cn.n4){const o=oth(e);const hyp=e==='R'?1:-1;
       const wg=hyp*(X.vDevSide.L-X.vDevSide.R)>0?'L':'R',wgE=e==='R'?'L':'R',wt=hyp*(X.bielsch.pos-X.bielsch.neg)>0?'R':'L';
-      F.push('<b>Trochlear (IV) nerve palsy, '+e+' eye</b> (superior oblique): '+e+' hypertropia '+f1(Math.abs(X.dev0.v))+'° with extorsion '+f1(Math.abs(X.dev0.t))+'°. Three-step test: (1) '+e+' eye higher → depressor of the '+e+' eye or elevator of the '+o+' eye weak; (2) deviation larger on gaze to the '+wg+' ('+(wg===wgE?'consistent with a '+e+' superior oblique palsy':'not the pattern of a '+e+' superior oblique palsy')+'); (3) larger with head tilt to the '+wt+' ('+(wt===e?'Bielschowsky positive, '+e+' superior oblique':'not Bielschowsky positive')+'). Typical complaint: vertical or torsional diplopia, worst reading downward; head tilted away from the lesion.');}
+      F.push('<b>Trochlear (IV) nerve palsy, '+e+' eye</b> (superior oblique): '+e+' hypertropia '+f1(Math.abs(X.dev0.v))+'° with extorsion '+f1(Math.abs(X.dev0.t))+'°. Three-step test: (1) '+e+' eye higher → depressor of the '+e+' eye or elevator of the '+o+' eye weak; (2) deviation larger on gaze to the '+wg+' ('+(wg===wgE?'consistent with a '+e+' superior oblique palsy':'not the pattern of a '+e+' superior oblique palsy')+'); (3) larger with head tilt to the '+wt+' ('+(wt===e?'Bielschowsky positive, '+e+' superior oblique':'not Bielschowsky positive')+'). '+e+' eye depression when adducted '+Math.round(100*Math.max(0,M[e].dnAdd))+' % of normal (down-and-in, the superior oblique action) versus '+Math.round(100*M[e].dnAbd)+' % when abducted (inferior rectus), with '+oth(e)+' eye normal. Typical complaint: vertical or torsional diplopia, worst reading or on stairs; head tilted away from the lesion. A lesion of the trochlear <i>nucleus</i> produces the same picture in the <i>opposite</i> eye (crossed fibres); the nerve fascicle and nucleus cannot be told apart at the bedside.');}
     if(X.snMag>1.5||Math.abs(X.snT)>1.5){const parts=[];
       if(Math.abs(X.snH)>1)parts.push('horizontal (slow phase toward '+dirTxt(X.snH,'R','L')+')');
       if(Math.abs(X.snV)>1)parts.push('vertical ('+(X.snV>0?'downbeat':'upbeat')+')');
@@ -806,6 +806,14 @@ const AN_INFO={
   f:['Final common path for ipsilateral horizontal conjugate gaze, for every eye movement type (saccade, pursuit, VOR).'],
   s:['Ipsilateral horizontal gaze palsy affecting saccades, pursuit and VOR, often with an ipsilateral facial palsy (facial colliculus).'],
   m:'All horizontal drive toward the lesioned side is scaled by 1−0.95·s in both eyes; vergence preserved.'},
+ N3N:{t:'Oculomotor nucleus (CN III)',w:'Rostral midbrain at the level of the superior colliculus, ventral to the aqueduct and beside the MLF. Subnuclei for the medial rectus, inferior rectus, inferior oblique and superior rectus, and a single central caudal nucleus for both levators; the Edinger–Westphal nucleus (pupil) lies dorsally. The superior rectus subnucleus projects to the CONTRALATERAL eye.',
+  f:['Motor output to the medial, inferior and superior recti, the inferior oblique and the levators; receives the vertical and vergence drive via the MLF, INC and riMLF.'],
+  s:['Ipsilateral complete III palsy (ptosis, down-and-out eye, no adduction, elevation or depression).','Contralateral superior rectus weakness (limited elevation of the other eye) and bilateral ptosis (single central caudal nucleus) separate it from a nerve lesion.','Pupil often involved when the Edinger–Westphal nucleus is within the lesion.'],
+  m:'Ipsilateral eye as the III nerve (s on the nucleus acts as s of the nerve); contralateral elevation scaled by 1−0.9·s; ptosis 0.85·s in both eyes. Individual subnuclei, the Edinger–Westphal nucleus and fascicles are not separate.'},
+ N4N:{t:'Trochlear nucleus (CN IV)',w:'Caudal midbrain, at the level of the inferior colliculus, in the MLF. Its axons run dorsally, decussate in the anterior medullary velum and leave as the trochlear nerve, so the nucleus supplies the CONTRALATERAL superior oblique.',
+  f:['Motor output to the contralateral superior oblique: intorsion and depression, mainly of the adducted eye.'],
+  s:['Contralateral superior oblique palsy: hypertropia and extorsion of the opposite eye, limited depression in adduction, vertical or torsional diplopia worst looking down and in.','Often with other midbrain signs (Horner syndrome, INO, central tegmental tract), because the nucleus lies next to the descending sympathetic fibres and the MLF.'],
+  m:'A lesion on side X sets s of the trochlear nerve on the opposite side: that eye loses 0.85·s of its depression when adducted, with hypertropia 7°·s and extorsion 8°·s.'},
  N3:{t:'Oculomotor nerve (CN III): motor fibres',w:'From the oculomotor nucleus in the rostral midbrain through the subarachnoid space (beside the posterior communicating artery), cavernous sinus and superior orbital fissure. Supplies the medial, superior and inferior rectus, the inferior oblique and the levator palpebrae.',
   f:['Adduction, elevation and depression of the eye, lid elevation, and convergence in that eye.'],
   s:['Complete palsy: ptosis, eye down and out, limited adduction, elevation and depression, loss of convergence in that eye; abduction (VI) and intorsion (IV) are spared.','Pupil-sparing palsy is typically microvascular (diabetes, hypertension); a dilated pupil points to compression (aneurysm, herniation).','Differs from an INO: vertical ductions and the lid are involved, and there is no abducting-eye nystagmus.'],
@@ -816,8 +824,8 @@ const AN_INFO={
   m:'Display only: pupil radius grows with s; light reflex is not simulated.'},
  N4:{t:'Trochlear nerve (CN IV)',w:'The smallest cranial nerve and the only one that exits dorsally and decussates: the nucleus in the midbrain supplies the <i>contralateral</i> superior oblique. Long course makes it vulnerable to head trauma.',
   f:['Superior oblique: intorsion, depression (especially when the eye is adducted).'],
-  s:['Hypertropia of the affected eye, extorsion, vertical or torsional diplopia worse on looking down and in (reading, stairs), head tilt away from the lesion.','Parks three-step: higher eye, worse in contralateral gaze, worse with ipsilateral head tilt (Bielschowsky).'],
-  m:'Affected eye: hypertropia 7°·s growing with adduction, down-gaze and ipsilateral head tilt; extorsion 8°·s. Magnitudes assumed; a nuclear IV lesion (contralateral palsy) is not modelled separately.'},
+  s:['Hypertropia of the affected eye, extorsion, limited depression when the eye is adducted, vertical or torsional diplopia worse on looking down and in (reading, stairs), head tilt away from the lesion.','Parks three-step: higher eye, worse in contralateral gaze, worse with ipsilateral head tilt (Bielschowsky).'],
+  m:'Affected eye: depression when adducted scaled by 1−0.85·s (the main sign), hypertropia 7°·s growing with adduction and ipsilateral head tilt, extorsion 8°·s. Magnitudes assumed. The trochlear nucleus is modelled as a separate site (crossed).'},
  N6:{t:'Abducens nerve (CN VI)',w:'Leaves the pontomedullary junction, runs a long intracranial course over the petrous apex and through the cavernous sinus to the lateral rectus. Stretch by raised intracranial pressure is a classic false-localising sign.',
   f:['Abduction of the ipsilateral eye only.'],
   s:['Esotropia worse looking toward the affected side, horizontal diplopia, abduction deficit in one eye.','Contrast with a nuclear lesion: conjugate gaze palsy of both eyes toward the lesion, with VOR lost.'],
@@ -905,7 +913,7 @@ const AN_SHAPES=[ // [key, side, label, kind, cx, cy, rx, ry, fill]  (viewBox 76
  ['RIMLF','R','ri','e',336,374,14,10,'#cfe3c7'],['RIMLF','L','ri','e',424,374,14,10,'#cfe3c7'],
  ['VI','R','VI','e',326,420,17,14,'#cfe3c7'],['VI','L','VI','e',434,420,17,14,'#cfe3c7'],
  ['OPN','C','','e',380,404,7,7,'#cfe3c7'],
- ['PPRF','R','PP','e',320,454,17,12,'#cfe3c7'],['N3','R','III','e',296,372,14,10,'#f0d9a8'],['N3','L','III','e',464,372,14,10,'#f0d9a8'],['N4','R','IV','e',292,402,12,9,'#f0d9a8'],['N4','L','IV','e',468,402,12,9,'#f0d9a8'],['N6','R','VI n','e',286,436,15,10,'#f0d9a8'],['N6','L','VI n','e',474,436,15,10,'#f0d9a8'],['PPRF','L','PP','e',440,454,17,12,'#cfe3c7'],
+ ['PPRF','R','PP','e',320,454,17,12,'#cfe3c7'],['N3N','R','IIIn','e',344,354,11,9,'#f6e6c0'],['N3N','L','IIIn','e',416,354,11,9,'#f6e6c0'],['N4N','R','IVn','e',344,376,11,9,'#f6e6c0'],['N4N','L','IVn','e',416,376,11,9,'#f6e6c0'],['N3','R','III','e',296,372,14,10,'#f0d9a8'],['N3','L','III','e',464,372,14,10,'#f0d9a8'],['N4','R','IV','e',292,402,12,9,'#f0d9a8'],['N4','L','IV','e',468,402,12,9,'#f0d9a8'],['N6','R','VI n','e',286,436,15,10,'#f0d9a8'],['N6','L','VI n','e',474,436,15,10,'#f0d9a8'],['PPRF','L','PP','e',440,454,17,12,'#cfe3c7'],
  ['VN','R','VN','e',350,500,18,15,'#cfe3c7'],['VN','L','VN','e',410,500,18,15,'#cfe3c7'],
  ['NI','C','NPH','e',380,540,24,12,'#cfe3c7'],
  ['FLOC','R','Floc','e',196,515,25,20,'#f0e0b0'],['FLOC','L','Floc','e',564,515,25,20,'#f0e0b0'],

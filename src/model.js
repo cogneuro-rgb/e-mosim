@@ -443,8 +443,8 @@ function makeEngine(les, opt) {
         const mhC = gV * mV + gS * mS, adC = Math.max(0, -sg * mhC), abC = Math.max(0, sg * mhC);   // commanded adduction / abduction of this eye
         const offH = sg * (-16 * n6 * Math.max(0, 1 - adC / 16) + 18 * n3 * Math.max(0, 1 - abC / 18));   // rest deviation fades as the paretic eye is driven into the opposite field (incomitance)
         const downDeg = Math.max(0, -NI.v), intDemand = e === 'R' ? Math.max(0, -oc) : Math.max(0, oc);   // intorsion demanded by head tilt toward this side (Bielschowsky)
-        const offV = -6 * n3 + n4 * (4 + 0.10 * addDeg + 0.25 * downDeg * clamp(addDeg / 20, 0.3, 1.5) + 2.0 * intDemand);
-        const offT = sg * (4 * n3 * -1 + 5 * n4);
+        const offV = -6 * n3 + n4 * (7 + 0.10 * addDeg + 0.25 * downDeg * clamp(addDeg / 20, 0.3, 1.5) + 2.0 * intDemand);
+        const offT = sg * (4 * n3 * -1 + 8 * n4);
         const mh = gV * mV + gS * mS + offH;
         const mv = (NI.v + tauP * (vvS + vbV)) * (1 - 0.9 * n3) + (e === 'R' ? D.skewR : D.skewL) + offV;
         const mt = NI.t + tauP * (vtS + vbT) + oc + D.otrTors + offT;

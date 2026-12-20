@@ -472,6 +472,15 @@ function drawCartoon(){
   const nn=Math.max(0,Math.min(1,(f.vg||0)/30));
   drawEye(c,-72+fx,-28+fy,Object.assign({n:nn},f.R,{h:f.hy+f.R.h,v:f.hp+f.R.v}),'R eye');
   drawEye(c,72+fx,-28+fy,Object.assign({n:nn},f.L,{h:f.hy+f.L.h,v:f.hp+f.L.v}),'L eye');
+  {const dv=f.R.v-f.L.v, dt=f.R.t-f.L.t; // vertical misalignment and cyclo-rotation guides (from model output)
+   if(Math.abs(dv)>1.2||Math.abs(dt)>2.5){
+    const yR=-28+fy-Math.sin((f.hp+f.R.v)*D2R)*40, yL=-28+fy-Math.sin((f.hp+f.L.v)*D2R)*40;
+    c.save();c.setLineDash([5,4]);c.lineWidth=1.6;c.strokeStyle='#d62828';
+    if(Math.abs(dv)>1.2){c.beginPath();c.moveTo(-72+fx-70,yR);c.lineTo(-72+fx+70,yR);c.stroke();c.beginPath();c.moveTo(72+fx-70,yL);c.lineTo(72+fx+70,yL);c.stroke();}
+    c.setLineDash([]);c.fillStyle='#b01e1e';c.font='700 13px system-ui';c.textAlign='center';
+    const pill=(t,x)=>{const tw=c.measureText(t).width;c.fillStyle='rgba(255,255,255,.92)';c.fillRect(x-tw/2-5,56+fy,tw+10,20);c.fillStyle='#b01e1e';c.fillText(t,x,71+fy);};
+    if(Math.abs(dv)>1.2)pill((dv>0?'R':'L')+' hypertropia '+Math.abs(dv).toFixed(1)+'°',-72+fx);if(Math.abs(dt)>2.5)pill((dt>0?'R':'L')+' extorsion '+Math.abs(dt).toFixed(1)+'°',72+fx);
+    c.restore();}}
   c.restore();
   const near=(f.dem||0)>0.5, dcm=near?VM.IPD/2/Math.tan((f.dem*D2R)/2):0;
   if(near){
@@ -808,7 +817,7 @@ const AN_INFO={
  N4:{t:'Trochlear nerve (CN IV)',w:'The smallest cranial nerve and the only one that exits dorsally and decussates: the nucleus in the midbrain supplies the <i>contralateral</i> superior oblique. Long course makes it vulnerable to head trauma.',
   f:['Superior oblique: intorsion, depression (especially when the eye is adducted).'],
   s:['Hypertropia of the affected eye, extorsion, vertical or torsional diplopia worse on looking down and in (reading, stairs), head tilt away from the lesion.','Parks three-step: higher eye, worse in contralateral gaze, worse with ipsilateral head tilt (Bielschowsky).'],
-  m:'Affected eye: hypertropia 4°·s growing with adduction, down-gaze and ipsilateral head tilt; extorsion 5°·s. Magnitudes assumed; a nuclear IV lesion (contralateral palsy) is not modelled separately.'},
+  m:'Affected eye: hypertropia 7°·s growing with adduction, down-gaze and ipsilateral head tilt; extorsion 8°·s. Magnitudes assumed; a nuclear IV lesion (contralateral palsy) is not modelled separately.'},
  N6:{t:'Abducens nerve (CN VI)',w:'Leaves the pontomedullary junction, runs a long intracranial course over the petrous apex and through the cavernous sinus to the lateral rectus. Stretch by raised intracranial pressure is a classic false-localising sign.',
   f:['Abduction of the ipsilateral eye only.'],
   s:['Esotropia worse looking toward the affected side, horizontal diplopia, abduction deficit in one eye.','Contrast with a nuclear lesion: conjugate gaze palsy of both eyes toward the lesion, with VOR lost.'],

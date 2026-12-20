@@ -15,6 +15,10 @@ const SITES = [
   { k: 'MLF',  n: 'MLF — pons (posterior INO)',    lat: true,  g: 'Brainstem: vestibular / gaze' },
   { k: 'MLFM', n: 'MLF — midbrain (anterior INO)', lat: true,  g: 'Brainstem: vestibular / gaze' },
   { k: 'VI',   n: 'Abducens nucleus (VI)',        lat: true,  g: 'Brainstem: vestibular / gaze' },
+  { k: 'N3',   n: 'Oculomotor nerve (III): motor',  lat: true,  g: 'Ocular motor nerves' },
+  { k: 'N3P',  n: 'Oculomotor nerve (III): pupil fibres', lat: true, g: 'Ocular motor nerves' },
+  { k: 'N4',   n: 'Trochlear nerve (IV)',         lat: true,  g: 'Ocular motor nerves' },
+  { k: 'N6',   n: 'Abducens nerve (VI)',          lat: true,  g: 'Ocular motor nerves' },
   { k: 'PPRF', n: 'PPRF (horizontal burst)',      lat: true,  g: 'Brainstem: saccade generator' },
   { k: 'OPN',  n: 'Omnipause neurons (RIP)',      lat: false, g: 'Brainstem: saccade generator' },
   { k: 'RIMLF',n: 'riMLF (vertical burst)',       lat: true,  g: 'Brainstem: saccade generator' },
@@ -61,6 +65,10 @@ const PRESETS = {
   'Medial frontal cortex lesion': { MFC: { L: 0.8, R: 0.8 } },
   'Parkinsonian (basal ganglia)': { BG: { L: 0.7, R: 0.7 } },
   'R abducens nucleus (gaze palsy)': { VI: { R: 1 } },
+  'R oculomotor (III) nerve palsy, pupil-sparing (microvascular)': { N3: { R: 1 } },
+  'R oculomotor (III) nerve palsy, pupil-involving (compressive)': { N3: { R: 1 }, N3P: { R: 1 } },
+  'R trochlear (IV) nerve palsy': { N4: { R: 1 } },
+  'R abducens (VI) nerve palsy': { N6: { R: 1 } },
 };
 function presetLesions(name) {
   const o = blank(); const p = PRESETS[name] || {};
@@ -146,7 +154,8 @@ function derive(les, opt) {
   }
   D.pprfLim = { R: 45 * (1 - S('PPRF', 'R')), L: 45 * (1 - S('PPRF', 'L')) };   // reachable horizontal range toward the lesioned side (gaze palsy)
   D.opn = mx('OPN');
-  { const a = Math.max(S('RIMLF', 'L'), S('RIMLF', 'R')), b = Math.min(S('RIMLF', 'L'), S('RIMLF', 'R'));
+  const a_ = Math.max(S('RIMLF', 'L'), S('RIMLF', 'R')), b_ = Math.min(S('RIMLF', 'L'), S('RIMLF', 'R'));
+  { const a = a_, b = b_;
     D.rimU = 1 - (0.15 * a + 0.5 * b); D.rimD = 1 - (0.2 * a + 0.75 * b); }
   D.pc = mx('PC'); D.vUp = 45 * (1 - 0.9 * D.pc);   // dorsal midbrain: upward range collapses (Parinaud)
   D.pcVor = 1 - 0.5 * D.pc; D.pcPur = 1 - 0.8 * D.pc; D.pcSac = 1 - 0.8 * D.pc;   // upward VOR, pursuit and saccade gain (vertical VOR is variably spared in real patients; assumed)
@@ -161,8 +170,12 @@ function derive(les, opt) {
   D.vergMax = 38 * (1 - comb([[mean('INC'), 0.75], [mean('BG'), 0.4], [Math.min(S('MLFM', 'L'), S('MLFM', 'R')), 0.8]]));
   // convergence travels in the midbrain (near-response neurons next to the oculomotor nucleus), not in the pontine MLF:
   // a midbrain MLF lesion removes the convergence contribution of the ipsilateral medial rectus
-  D.vgEye = { R: 1 - 0.9 * S('MLFM', 'R'), L: 1 - 0.9 * S('MLFM', 'L') };
+  D.vgEye = { R: (1 - 0.9 * S('MLFM', 'R')) * (1 - 0.95 * S('N3', 'R')), L: (1 - 0.9 * S('MLFM', 'L')) * (1 - 0.95 * S('N3', 'L')) };   // III nerve: the medial rectus of that eye cannot converge
   D.dnS = { R: mlf('L'), L: mlf('R') };   // dissociated abducting-eye nystagmus strength // abducting eye overshoot (contralateral MLF)
+  const n = (k) => ({ R: S(k, 'R'), L: S(k, 'L') });
+  D.n3 = n('N3'); D.n3p = n('N3P'); D.n4 = n('N4'); D.n6 = n('N6');
+  D.ptosis = { R: 0.85 * D.n3.R, L: 0.85 * D.n3.L }; D.pupil = { R: D.n3p.R, L: D.n3p.L };   // lid drop and pupil dilation (display; pupil involvement separates compressive from microvascular III palsy)
+  D.rimLimU = 45 * (1 - comb([[b_, 0.95], [a_, 0.3]])); D.rimLimD = 45 * (1 - comb([[b_, 0.95], [a_, 0.55]]));   // saccadic (burst) vertical reach; pursuit and VOR can still carry the eyes (supranuclear)
   D.viScale = { R: 1 - 0.95 * S('VI', 'R'), L: 1 - 0.95 * S('VI', 'L') };
   // HGF (cortical) parameters
   const sens = comb([[mean('THAL'), 0.6], [mean('PIVC'), 0.7]]);
@@ -217,7 +230,7 @@ function protocol(name, p) {
       P.dur = 12; const seq = [[0, 0], [1, 20], [3, -20], [5, 20], [7, -20], [9, 20], [11, 0]];
       P.tgt = (t) => { let h = 0; for (const [ts, a] of seq) if (t >= ts) h = a; return far(h, 0); }; break; }
     case 'vsac': {
-      P.dur = 13; const seq = [[0, 0], [1, 15], [3, -15], [5, 15], [7, -15], [9, 25], [11, 0]];
+      P.dur = 15; const seq = [[0, 0], [1, 15], [3, -15], [5, 15], [7, -15], [9, 25], [11, -25], [13, 0]];
       P.tgt = (t) => { let v = 0; for (const [ts, a] of seq) if (t >= ts) v = a; return far(0, v); }; break; }
     case 'memsac': { // memory-guided saccades: flash 150 ms, 1 s delay, go = fixation off
       P.dur = 1 + 6 * 3.5 + 0.5; P.trials = [];
@@ -231,6 +244,9 @@ function protocol(name, p) {
       P.tgt = (t) => { if (t < 1) return far(0, 0); const n = Math.min(7, Math.floor((t - 1) / 3)), ph = t - 1 - 3 * n;
         if (ph < 1.5) return Object.assign(far(P.trials[n].stim, 0), { anti: true, trial: n });
         return far(0, 0); }; break; }
+    case 'gaze9': { // nine diagnostic positions of gaze, 4 s each, steady fixation (alignment and ductions of each eye)
+      const pos = [[0, 0], [20, 0], [-20, 0], [0, 15], [0, -15], [20, 15], [-20, 15], [20, -15], [-20, -15]]; P.dur = 1 + 4 * pos.length; P.pos = pos;
+      P.tgt = (t) => { const i = Math.min(pos.length - 1, Math.floor(Math.max(0, t - 1) / 4)); return far(pos[i][0], pos[i][1]); }; break; }
     case 'gaze': {
       P.dur = 14; P.tgt = (t) => far(t >= 8 ? -30 : t >= 1 ? 30 : 0, 0); break; }
     case 'hit': {
@@ -267,7 +283,8 @@ function makeEngine(les, opt) {
   const dt = opt.dt || DT;
   let LES = les, D = derive(les, opt);
   const S = (k, sd) => clamp((LES[k] && LES[k][sd]) || 0, 0, 1);
-  const pickView = () => (opt.view && opt.view !== 'auto') ? opt.view : (comb([[S('MLF', 'R'), 1], [S('MLFM', 'R'), 1]]) > comb([[S('MLF', 'L'), 1], [S('MLFM', 'L'), 1]]) ? 'L' : 'R');
+  const pareses = (e) => S('N3', e) + S('N4', e) + S('N6', e);
+  const pickView = () => (opt.view && opt.view !== 'auto') ? opt.view : (Math.abs(pareses('R') - pareses('L')) > 0.05) ? (pareses('R') > pareses('L') ? 'L' : 'R') : (comb([[S('MLF', 'R'), 1], [S('MLFM', 'R'), 1]]) > comb([[S('MLF', 'L'), 1], [S('MLFM', 'L'), 1]]) ? 'L' : 'R');
   let view = pickView();
   const sacs = [];
   const tauC = D.tauC, tauP = 0.2;
@@ -288,6 +305,7 @@ function makeEngine(les, opt) {
       const lim = D.pprfLim[sd];                                                             // ... and a hard range limit = horizontal gaze palsy
       if (Ah > 0) Ah = Math.min(Ah, Math.max(0, lim - NI.h)); else Ah = Math.max(Ah, -Math.max(0, lim + NI.h)); }
     if (Av > 0) Av *= D.pcSac;
+    if (Av > 0) Av = Math.min(Av, Math.max(0, D.rimLimU - NI.v)); else if (Av < 0) Av = Math.max(Av, -Math.max(0, D.rimLimD + NI.v));   // riMLF: vertical burst range (up and down saccades/quick phases)
     Ah = clamp(NI.h + Ah, -45, 45) - NI.h; Av = clamp(NI.v + Av, -45, D.vUp) - NI.v; At = clamp(NI.t + At, -30, 30) - NI.t;
     const mag = Math.max(Math.hypot(Ah, Av), Math.abs(At));
     if (mag < 0.3) return false;
@@ -414,15 +432,26 @@ function makeEngine(les, opt) {
         const ab = (e === 'R' ? 1 : -1) * vbH > 0 ? D.ovMLF[e] : 0;
         const mV = NIv + tauP * vh, mS = (NI.h - NIv) + tauP * (pH + vbH * (1 + ab)), mTot = mV + mS;
         let gS = mTot > 0 ? D.viScale.R : D.viScale.L, gV = gS;
+        const adduct = (e === 'R' && mTot < 0) || (e === 'L' && mTot > 0);
         if (e === 'R' && mTot < 0) { gS *= D.addScale.R; gV *= D.addScaleV.R; }
         if (e === 'L' && mTot > 0) { gS *= D.addScale.L; gV *= D.addScaleV.L; }
-        const mh = gV * mV + gS * mS;
-        const mv = NI.v + tauP * (vvS + vbV) + (e === 'R' ? D.skewR : D.skewL);
-        const mt = NI.t + tauP * (vtS + vbT) + oc + D.otrTors;
+        const sg = e === 'R' ? 1 : -1;                       // + = abduction for the right eye, adduction for the left
+        const n3 = D.n3[e], n4 = D.n4[e], n6 = D.n6[e];
+        if (adduct) { gS *= 1 - 0.95 * n3; gV *= 1 - 0.95 * n3; } else { gS *= 1 - 0.95 * n6; gV *= 1 - 0.95 * n6; }   // III: medial rectus; VI nerve: lateral rectus (this eye only)
+        const addDeg = Math.max(0, -sg * E[e].h);             // current adduction of this eye (deg)
+        // resting deviations of the paretic eye: VI esotropia, III exotropia + hypotropia (+ unopposed intorsion), IV hypertropia + extorsion
+        const mhC = gV * mV + gS * mS, adC = Math.max(0, -sg * mhC), abC = Math.max(0, sg * mhC);   // commanded adduction / abduction of this eye
+        const offH = sg * (-16 * n6 * Math.max(0, 1 - adC / 16) + 18 * n3 * Math.max(0, 1 - abC / 18));   // rest deviation fades as the paretic eye is driven into the opposite field (incomitance)
+        const downDeg = Math.max(0, -NI.v), intDemand = e === 'R' ? Math.max(0, -oc) : Math.max(0, oc);   // intorsion demanded by head tilt toward this side (Bielschowsky)
+        const offV = -6 * n3 + n4 * (4 + 0.10 * addDeg + 0.25 * downDeg * clamp(addDeg / 20, 0.3, 1.5) + 2.0 * intDemand);
+        const offT = sg * (4 * n3 * -1 + 5 * n4);
+        const mh = gV * mV + gS * mS + offH;
+        const mv = (NI.v + tauP * (vvS + vbV)) * (1 - 0.9 * n3) + (e === 'R' ? D.skewR : D.skewL) + offV;
+        const mt = NI.t + tauP * (vtS + vbT) + oc + D.otrTors + offT;
         const x = E[e]; x.h += dt * (mh - x.h) / tauP; x.v += dt * (mv - x.v) / tauP; x.t += dt * (mt - x.t) / tauP;
       }
     }
-    return { t, vg: vg * (D.vgEye.R + D.vgEye.L) / 2, vgDem: T.verg || 0, hy, hp, hr, hyv: H.yv, th: T.h, tv: T.v, vis: T.vis ? 1 : 0,
+    return { t, vg: vg * (D.vgEye.R + D.vgEye.L) / 2, ptR: D.ptosis.R, ptL: D.ptosis.L, puR: D.pupil.R, puL: D.pupil.L, vgDem: T.verg || 0, hy, hp, hr, hyv: H.yv, th: T.h, tv: T.v, vis: T.vis ? 1 : 0,
       Rh: E.R.h + dn.R - vg / 2 * D.vgEye.R, Rv: E.R.v, Rt: E.R.t, Lh: E.L.h - dn.L + vg / 2 * D.vgEye.L, Lv: E.L.v, Lt: E.L.t,
       sh: vhS, sv: vvS, st: vtS, thEst, svv: -(thEst - hr), vor: -D.gainH * (cy + sy), vorV: -D.gainV * (cp + sp), vorT: -D.gainT * (cr + sr) };
   }
@@ -524,9 +553,25 @@ function exam(les, opt) {
   // vertical saccades
   O = run('vsac'); X.vs = {};
   { const up = [1, 5], dn = [3, 7]; const pv = (a, O, L) => L.reduce((s, ts) => s + peakVel(a, O, ts, ts + 0.9), 0) / L.length;
-    X.vs.pU = pv(O.Rv, O, up); X.vs.pD = pv(O.Rv, O, dn);
-    X.vs.maxUp = meanRange(O.Rv, O, 10.3, 10.9);
+    X.vs.pU = Math.max(pv(O.Rv, O, up), pv(O.Lv, O, up)); X.vs.pD = Math.max(pv(O.Rv, O, dn), pv(O.Lv, O, dn));   // better eye, so a single-eye (nerve) palsy is not read as a gaze centre lesion
+    X.vs.maxUp = Math.max(meanRange(O.Rv, O, 10.3, 10.9), meanRange(O.Lv, O, 10.3, 10.9)); X.vs.maxDown = -Math.min(meanRange(O.Rv, O, 12.3, 12.9), meanRange(O.Lv, O, 12.3, 12.9));
     X.flutter = sacCount(O, 0, 13, 'fl') + sacCount(O, 0, 13, 'op'); }
+  // nine positions of gaze: each eye separately (ductions) and the alignment between the eyes
+  { const P = protocol('gaze9'); O = run('gaze9'); X.g9 = [];
+    P.pos.forEach((q, i) => { const a = 1 + 4 * i + 2.5, b = 1 + 4 * i + 4;
+      X.g9.push({ h: q[0], v: q[1], Rh: meanRange(O.Rh, O, a, b), Lh: meanRange(O.Lh, O, a, b), Rv: meanRange(O.Rv, O, a, b), Lv: meanRange(O.Lv, O, a, b), Rt: meanRange(O.Rt, O, a, b), Lt: meanRange(O.Lt, O, a, b) }); });
+    const g = X.g9, f = (x, y) => (y ? x / y : 0);
+    X.dev0 = { h: g[0].Rh - g[0].Lh, v: g[0].Rv - g[0].Lv, t: g[0].Rt - g[0].Lt };   // R minus L: h < 0 esotropia, h > 0 exotropia; v > 0 right hypertropia
+    X.mot = { R: { abd: f(g[1].Rh, 20), add: f(-g[2].Rh, 20), up: f(g[3].Rv, 15), dn: f(-g[4].Rv, 15) },
+              L: { abd: f(-g[2].Lh, 20), add: f(g[1].Lh, 20), up: f(g[3].Lv, 15), dn: f(-g[4].Lv, 15) } };
+    X.vDevDown = { R: g[7].Rv - g[7].Lv, L: g[8].Rv - g[8].Lv };   // vertical deviation in down-gaze to the right (left eye adducted) / left (right eye adducted)
+    X.vDevUp = { R: g[5].Rv - g[5].Lv, L: g[6].Rv - g[6].Lv };
+    X.vDevSide = { R: g[1].Rv - g[1].Lv, L: g[2].Rv - g[2].Lv };
+    X.ptosis = { R: O.D.ptosis.R, L: O.D.ptosis.L }; X.pupil = { R: O.D.pupil.R, L: O.D.pupil.L };
+    O = run('tilt', { angle: 0 }); }
+  // head tilt test (Bielschowsky): vertical deviation with the head tilted to each shoulder
+  { const mk = (ang) => { const o = simulate(Object.assign(protocol('tilt', { angle: 0 }), { dur: 30, head: (t) => ({ yv: 0, pv: 0, rv: pulse(t, 1, 5, ang) }), tgt: () => far(0, 0) }), les, opt); return meanRange(o.Rv, o, 22, 29) - meanRange(o.Lv, o, 22, 29); };
+    X.bielsch = { pos: mk(20), neg: mk(-20) }; }
   // memory-guided saccades
   { const P = protocol('memsac'); O = run('memsac'); X.mem = { R: { l: [], g: [] }, L: { l: [], g: [] } };
     for (const tr of P.trials) { const d = tr.stim > 0 ? 'R' : 'L'; const w = O.sacs.filter(s => s.kind === 'sac' && s.t >= tr.go && s.t < tr.go + 1.1 && Math.abs(s.Ah) > 2);
@@ -722,6 +767,18 @@ function selfTest() {
     T('Bilateral riMLF: horizontal saccades spared', Ri.sac.R.pR / H.sac.R.pR, 0.8, 1.2);
     const Pc = exam(presetLesions('Posterior commissure (Parinaud: upgaze palsy)'), {});
     T('PC: maximum upward gaze limited (deg)', Pc.vs.maxUp, 0, 8, 'deg'); T('PC: upward slow-phase VOR drive (pitch sinusoid) reduced vs healthy', Pc.vorUp / H.vorUp, 0.3, 0.7, ''); T('PC: downward slow-phase VOR preserved', Pc.vorDown / H.vorDown, 0.8, 1.2, ''); T('Healthy: maximum upward gaze reaches target (deg)', H.vs.maxUp, 22, 27, 'deg');
+    { const Rm = exam(presetLesions('Bilateral riMLF (vertical saccades)'), {});
+      T('riMLF bilateral: maximum upward saccadic gaze limited (deg)', Rm.vs.maxUp, 0, 8, 'deg'); T('riMLF bilateral: maximum downward saccadic gaze limited (deg)', Rm.vs.maxDown, 0, 8, 'deg');
+      T('riMLF bilateral: horizontal saccade peak velocity spared (ratio)', Rm.sac.R.pR / H.sac.R.pR, 0.85, 1.15, ''); T('riMLF bilateral: upward VOR preserved', Rm.vorUp / H.vorUp, 0.8, 1.2, '');
+      const N3 = exam(presetLesions('R oculomotor (III) nerve palsy, pupil-involving (compressive)'), {});
+      T('III palsy: R adduction limited', N3.mot.R.add, -1, 0.3, ''); T('III palsy: R elevation limited', N3.mot.R.up, -1, 0.5, ''); T('III palsy: R abduction preserved', N3.mot.R.abd, 0.7, 1.2, ''); T('III palsy: L eye normal adduction', N3.mot.L.add, 0.8, 1.2, '');
+      T('III palsy: ptosis R', N3.ptosis.R, 0.5, 1, ''); T('III palsy: pupil dilation R (compressive)', N3.pupil.R, 0.5, 1, ''); T('III palsy: exotropia R eye (deg)', N3.dev0.h, 10, 30, 'deg');
+      const N3s = exam(presetLesions('R oculomotor (III) nerve palsy, pupil-sparing (microvascular)'), {}); T('III palsy, pupil-sparing: pupil normal', N3s.pupil.R, 0, 0.05, '');
+      const N4 = exam(presetLesions('R trochlear (IV) nerve palsy'), {});
+      T('IV palsy: R hypertropia (deg)', N4.dev0.v, 2.5, 8, 'deg'); T('IV palsy: R extorsion (deg)', N4.dev0.t, 3, 8, 'deg'); T('IV palsy: vertical deviation larger in L gaze than R gaze (deg)', N4.vDevSide.L - N4.vDevSide.R, 0.5, 8, 'deg'); T('IV palsy: Bielschowsky, larger vertical deviation with R tilt than L tilt (deg)', N4.bielsch.pos - N4.bielsch.neg, 1, 15, 'deg'); T('IV palsy: no ptosis', N4.ptosis.R, 0, 0.05, '');
+      const N6 = exam(presetLesions('R abducens (VI) nerve palsy'), {});
+      T('VI nerve palsy: R abduction lost', N6.mot.R.abd, -1, 0.25, ''); T('VI nerve palsy: L abduction normal', N6.mot.L.abd, 0.8, 1.2, ''); T('VI nerve palsy: esotropia in primary position (deg)', N6.dev0.h, -30, -8, 'deg'); T('VI nerve palsy: R adduction normal', N6.mot.R.add, 0.8, 1.2, '');
+      const V6 = exam(presetLesions('R abducens nucleus (gaze palsy)'), {}); T('VI nucleus: both eyes affected (L eye adduction to R gaze reduced)', V6.mot.L.add, -1, 0.35, ''); }
     const Op = exam(presetLesions('Omnipause neuron lesion (opsoclonus, slow saccades)'), {});
     T('OPN: slow horizontal saccades (peak velocity ratio)', Op.sac.R.pR / H.sac.R.pR, 0.2, 0.7); T('OPN: spontaneous saccadic intrusions in fixation (opsoclonus)', Op.opRate, 8, 60, '/s');
     T('OPN: multidirectional (vertical component fraction)', Op.opVertFrac, 0.3, 1, '');
@@ -773,7 +830,7 @@ function selfTest() {
     for (let i = 2000; i < 4000; i++) { const r = e2.step(i * DT, { yv: 0, pv: 0, rv: 0 }, dark); if (i > 3000) { acc += r.sh; c++; } }
     T('Live lesion switch: nystagmus appears after R labyrinth lesion (SPV)', acc / c, 8, 25, 'deg/s'); }
   // numerical stability at maximal lesions
-  let fin = 1; for (const k of ['LAB', 'VN', 'MLF', 'NI', 'FLOC', 'NOD', 'FAS', 'BG', 'PPRF', 'OPN', 'RIMLF', 'PC', 'SC', 'FEF', 'PEF', 'INC', 'VI']) { const L = blank(); L[k].L = 1; L[k].R = 1;
+  let fin = 1; for (const k of ['LAB', 'VN', 'MLF', 'NI', 'FLOC', 'NOD', 'FAS', 'BG', 'PPRF', 'OPN', 'RIMLF', 'PC', 'SC', 'FEF', 'PEF', 'INC', 'VI', 'N3', 'N3P', 'N4', 'N6']) { const L = blank(); L[k].L = 1; L[k].R = 1;
     for (const p of ['spont_fix', 'saccade', 'hit', 'pursuit', 'vsac', 'memsac', 'antisac']) { const O = simulate(protocol(p), L, {}); for (const a of [O.Rh, O.Lh, O.Rv, O.Rt, O.sh]) for (let i = 0; i < O.n; i += 7) if (!isFinite(a[i]) || Math.abs(a[i]) > 400) fin = 0; } }
   T('Numerical stability: finite and bounded under every bilateral lesion', fin, 1, 1);
   return rows;

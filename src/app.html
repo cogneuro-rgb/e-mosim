@@ -394,10 +394,10 @@ window.addEventListener('resize',()=>{try{drawAll();drawPath();}catch(e){}});
 function ellipsePath(c,cx,cy,rx,ry){c.beginPath();c.ellipse(cx,cy,rx,ry,0,0,2*Math.PI);}
 function lesColor(s){const r=Math.round(46+(192-46)*s),g=Math.round(139+(57-139)*s),b=Math.round(87+(43-87)*s);return 'rgb('+r+','+g+','+b+')';}
 function frame(){
-  if(live.on&&live.last){const r=live.last;return {hr:r.hr,hy:r.hy,hp:r.hp,R:{h:r.Rh,v:r.Rv,t:r.Rt},L:{h:r.Lh,v:r.Lv,t:r.Lt},th:r.th,tv:r.tv,vis:r.vis,t:r.t,svv:r.svv,vg:r.vg,dem:r.vgDem};}
+  if(live.on&&live.last){const r=live.last;return {hr:r.hr,hy:r.hy,hp:r.hp,R:{h:r.Rh,v:r.Rv,t:r.Rt,pt:r.ptR,dil:r.puR},L:{h:r.Lh,v:r.Lv,t:r.Lt,pt:r.ptL,dil:r.puL},th:r.th,tv:r.tv,vis:r.vis,t:r.t,svv:r.svv,vg:r.vg,dem:r.vgDem};}
   if(!sim)return {hr:0,hy:0,hp:0,R:{h:0,v:0,t:0},L:{h:0,v:0,t:0},th:0,tv:0,vis:1,t:0,svv:0};
   const i=Math.max(0,Math.min(sim.n-1,Math.round(pb.t/sim.dt)||0));
-  return {hr:sim.hr[i],hy:sim.hy[i],hp:sim.hp[i],R:{h:sim.Rh[i],v:sim.Rv[i],t:sim.Rt[i]},L:{h:sim.Lh[i],v:sim.Lv[i],t:sim.Lt[i]},th:sim.th[i],tv:sim.tv[i],vis:sim.vis[i],t:sim.t[i],svv:sim.svv[i],vg:sim.vg[i],dem:sim.vgDem[i]};
+  return {hr:sim.hr[i],hy:sim.hy[i],hp:sim.hp[i],R:{h:sim.Rh[i],v:sim.Rv[i],t:sim.Rt[i],pt:sim.D.ptosis.R,dil:sim.D.pupil.R},L:{h:sim.Lh[i],v:sim.Lv[i],t:sim.Lt[i],pt:sim.D.ptosis.L,dil:sim.D.pupil.L},th:sim.th[i],tv:sim.tv[i],vis:sim.vis[i],t:sim.t[i],svv:sim.svv[i],vg:sim.vg[i],dem:sim.vgDem[i]};
 }
 function drawEye(c,cx,cy,e,label){
   const W=62,Hh=40;
@@ -416,8 +416,9 @@ function drawEye(c,cx,cy,e,label){
   c.fillStyle='#d62828';c.beginPath();c.arc(0,-19.5,3.3,0,2*Math.PI);c.fill();      // 12 o'clock limbal marker
   c.fillStyle='#fff';c.beginPath();c.arc(0,19.5,2,0,2*Math.PI);c.fill();
   c.restore();
-  c.save();c.scale(sq,1);c.beginPath();c.arc(0,0,10.5*(1-0.4*(e.n||0)),0,2*Math.PI);c.fillStyle='#0b0b0d';c.fill();c.restore();
+  c.save();c.scale(sq,1);c.beginPath();c.arc(0,0,10.5*(1-0.4*(e.n||0)*(1-(e.dil||0)))*(1+0.8*(e.dil||0)),0,2*Math.PI);c.fillStyle='#0b0b0d';c.fill();c.restore();
   c.fillStyle='rgba(255,255,255,.8)';c.beginPath();c.arc(-5,-6,3,0,2*Math.PI);c.fill();
+  if(e.pt>0.02){c.translate(-ox,-oy);const ly=-Hh-4+e.pt*(2*Hh*0.95);c.fillStyle='#e0bfa3';c.fillRect(-W-6,-Hh-8,2*W+12,ly+Hh+8);c.strokeStyle='#8a5f45';c.lineWidth=3;c.beginPath();c.moveTo(-W-6,ly);c.quadraticCurveTo(0,ly+10,W+6,ly);c.stroke();}
   c.restore();
   // lids
   c.lineWidth=3;c.strokeStyle='#3a2f2a';c.beginPath();c.ellipse(0,-6,W+4,Hh+10,0,Math.PI*1.04,Math.PI*1.96);c.stroke();
@@ -546,11 +547,12 @@ const NODES=[ // key, label, x, y, side(R/L/C)
  ['INC','INC',70,130,'R'],['INC','INC',490,130,'L'],['SC','Sup. coll.',170,130,'R'],['SC','Sup. coll.',390,130,'L'],['PC','Post. comm.',280,130,'C'],
  ['MLFM','MLF midbrain',70,166,'R'],['MLFM','MLF midbrain',490,166,'L'],['MLF','MLF pons',70,202,'R'],['MLF','MLF pons',490,202,'L'],['RIMLF','riMLF',170,202,'R'],['RIMLF','riMLF',390,202,'L'],['OPN','Omnipause',280,202,'C'],
  ['VI','VI nucleus',70,238,'R'],['VI','VI nucleus',490,238,'L'],['PPRF','PPRF',170,238,'R'],['PPRF','PPRF',390,238,'L'],['NI','NPH / MVN',280,238,'C'],
+ ['N3','III nerve',170,166,'R'],['N3','III nerve',390,166,'L'],['N6','VI nerve',170,274,'R'],['N6','VI nerve',390,274,'L'],['N4','IV nerve',170,346,'R'],['N4','IV nerve',390,346,'L'],
  ['VN','Vest. nuc.',70,274,'R'],['VN','Vest. nuc.',490,274,'L'],
  ['FLOC','Flocculus',70,310,'R'],['FLOC','Flocculus',490,310,'L'],['FAS','Fastigial',170,310,'R'],['FAS','Fastigial',390,310,'L'],['NOD','Nodulus',280,310,'C'],
  ['LAB','Labyrinth',70,366,'R'],['LAB','Labyrinth',490,366,'L'],['UTR','Utricle',70,402,'R'],['UTR','Utricle',490,402,'L']];
 const EDGE_DEF=[ // [keyA,sideA,keyB,sideB]; 'S' = same side in a pair, 'X' = opposite side
- ['LAB','S','VN'],['UTR','S','VN'],['VN','S','FLOC'],['VN','S','FAS'],['VN','S','MLF'],['VN','S','VI'],['VI','S','PPRF'],['MLF','S','MLFM'],['MLFM','S','INC'],['INC','S','THAL'],['THAL','S','PIVC'],
+ ['LAB','S','VN'],['UTR','S','VN'],['VN','S','FLOC'],['VN','S','FAS'],['VN','S','MLF'],['VN','S','VI'],['VI','S','PPRF'],['VI','S','N6'],['MLFM','S','N3'],['VN','X','N4'],['MLF','S','MLFM'],['MLFM','S','INC'],['INC','S','THAL'],['THAL','S','PIVC'],
 ['FEF','S','SC'],['PEF','S','SC'],['SC','X','PPRF'],['SC','S','RIMLF'],['RIMLF','S','INC'],['FEF','S','MFC'],['PIVC','S','MFC'],['BG','FEF'],['BG','SC'],
  ['OPN','PPRF'],['OPN','RIMLF'],['NI','VN'],['PC','INC'],['NOD','VN'],['FLOC','NI'],['PEF','FEF']];
 const EDGES=[];
@@ -614,10 +616,15 @@ function runExam(){
      R('Saccade gain (first saccade) toward R',X.gainR,H.gainR,d2,X.gainR<0.8);R('  … toward L',X.gainL,H.gainL,d2,X.gainL<0.8);
      R('Peak velocity, rightward saccade (°/s)',X.sac.R.pR,H.sac.R.pR,v=>f1(v,0),X.sac.R.pR<0.7*H.sac.R.pR);R('Peak velocity, leftward saccade (°/s)',X.sac.L.pR,H.sac.L.pR,v=>f1(v,0),X.sac.L.pR<0.7*H.sac.L.pR);
      R('Vertical saccade peak velocity up (°/s)',X.vs.pU,H.vs.pU,v=>f1(v,0),X.vs.pU<0.7*H.vs.pU);R('  … down (°/s)',X.vs.pD,H.vs.pD,v=>f1(v,0),X.vs.pD<0.7*H.vs.pD);
-     R('Maximum upward gaze (° of 25 asked)',X.vs.maxUp,H.vs.maxUp,v=>f1(v,0),X.vs.maxUp<20);
+     R('Maximum upward gaze (° of 25 asked)',X.vs.maxUp,H.vs.maxUp,v=>f1(v,0),X.vs.maxUp<20);R('Maximum downward gaze (° of 25 asked)',X.vs.maxDown,H.vs.maxDown,v=>f1(v,0),X.vs.maxDown<20);
      R('Memory-guided latency toward R (ms)',X.mem.R.lat,H.mem.R.lat,v=>ms(v),X.mem.R.lat-H.mem.R.lat>0.06);R('  … toward L (ms)',X.mem.L.lat,H.mem.L.lat,v=>ms(v),X.mem.L.lat-H.mem.L.lat>0.06);
      R('Memory-guided gain toward R',X.mem.R.gain,H.mem.R.gain,d2,X.mem.R.gain<0.8);R('  … toward L',X.mem.L.gain,H.mem.L.gain,d2,X.mem.L.gain<0.8);
      R('Antisaccade error rate (%)',X.antiErr,H.antiErr,v=>f1(v,0),X.antiErr>20);}
+    R('Alignment, primary position: horizontal R–L (°; − eso, + exo)',X.dev0.h,H.dev0.h,d1,Math.abs(X.dev0.h)>2);R('  vertical R–L (°; + R higher)',X.dev0.v,H.dev0.v,d1,Math.abs(X.dev0.v)>1.5);R('  torsion R–L (°)',X.dev0.t,H.dev0.t,d1,Math.abs(X.dev0.t)>2);
+    for(const e of ['R','L']){const q=X.mot[e],h=H.mot[e];R(e+' eye ductions (fraction of 20°/15° asked): abduction',q.abd,h.abd,d2,q.abd<0.7);R('  adduction',q.add,h.add,d2,q.add<0.7);R('  elevation',q.up,h.up,d2,q.up<0.7);R('  depression',q.dn,h.dn,d2,q.dn<0.7);}
+    R('Vertical deviation R–L on gaze right / left (°)',X.vDevSide.R,H.vDevSide.R,d1,Math.abs(X.vDevSide.R)>1.5||Math.abs(X.vDevSide.L)>1.5);R('  down-gaze right / down-gaze left (°)',X.vDevDown.R,H.vDevDown.R,d1,Math.abs(X.vDevDown.R)>1.5||Math.abs(X.vDevDown.L)>1.5);
+    R('Vertical deviation with head tilt to R (°)',X.bielsch.pos,H.bielsch.pos,d1,Math.abs(X.bielsch.pos-X.bielsch.neg)>2);R('  with head tilt to L (°)',X.bielsch.neg,H.bielsch.neg,d1,Math.abs(X.bielsch.pos-X.bielsch.neg)>2);
+    R('Ptosis R / L eye (fraction of lid covered)',X.ptosis.R,H.ptosis.R,d2,X.ptosis.R>0.1||X.ptosis.L>0.1);R('Pupil dilation R eye (0 = normal, 1 = fixed dilated)',X.pupil.R,H.pupil.R,d2,X.pupil.R>0.1);R('Pupil dilation L eye',X.pupil.L,H.pupil.L,d2,X.pupil.L>0.1);
     R('Near point of convergence (cm; normal ≤ ~10)',X.npc,H.npc,v=>f1(v,1),X.npc>10.5);
     R('Convergence R eye / L eye (°, target 4.4)',X.convR,H.convR,v=>f1(v,1),Math.min(X.convR,X.convL)<3.5);
     R('Gaze-evoked corrective saccades (/s)',(X.gazeR+X.gazeL)/2,(H.gazeR+H.gazeL)/2,d1,(X.gazeR+X.gazeL)/2>1);
@@ -625,6 +632,19 @@ function runExam(){
     R('Sinusoidal VOR gain 0.2 Hz',X.vorGain,H.vorGain,d2,Math.abs(X.vorGain-H.vorGain)>0.15);
     R('Smooth-pursuit gain',X.pursuitGain,H.pursuitGain,d2,X.pursuitGain<0.7);
     const F=[];
+    const M=X.mot,oth=e=>e==='R'?'L':'R',cn={n3:[],n4:[],n6:[]};
+    for(const e of ['R','L']){
+      if(M[e].add<0.5&&Math.min(M[e].up,M[e].dn)<0.7&&M[e].abd>0.7)cn.n3.push(e);
+      else if(M[e].abd<0.6&&M[oth(e)].add>0.7&&M[e].add>0.7&&Math.abs(X.dev0.h)>3)cn.n6.push(e);}
+    if(!cn.n3.length&&Math.abs(X.dev0.v)>1.5&&Math.abs(X.dev0.t)>2)cn.n4.push(X.dev0.v>0?'R':'L');
+    for(const e of cn.n3){const pu=X.pupil[e];
+      F.push('<b>Oculomotor (III) nerve palsy, '+e+' eye</b>: ptosis '+Math.round(100*X.ptosis[e])+' %, eye rests down and out (horizontal '+f1(X.dev0.h)+'°, vertical '+f1(X.dev0.v)+'° R–L), adduction '+Math.round(100*M[e].add)+' %, elevation '+Math.round(100*M[e].up)+' %, depression '+Math.round(100*M[e].dn)+' % of normal, abduction preserved, convergence fails in that eye. '+
+       (pu>0.3?'<b>Pupil dilated and unreactive → compressive cause (posterior-communicating aneurysm, uncal herniation, tumour): urgent vascular imaging.</b>':'<b>Pupil spared</b> → a microvascular (diabetic or hypertensive) ischaemic palsy is most likely, but pupil sparing is not absolute early on. ')+
+       'Not an INO: vertical ductions and lid are involved, and the other eye shows no abducting nystagmus.');}
+    for(const e of cn.n6){F.push('<b>Abducens (VI) nerve palsy, '+e+' eye</b>: that eye does not abduct (abduction '+Math.round(100*Math.max(0,M[e].abd))+' % of normal) with esotropia '+f1(-X.dev0.h)+'° in the primary position, worse toward the '+e+' side; the other eye looks normally toward the '+e+' side and the '+e+' eye adducts normally. Because only one eye is affected this is a peripheral (nerve) palsy; a nuclear lesion gives a conjugate gaze palsy of <i>both</i> eyes. Can be a false-localising sign of raised intracranial pressure.');}
+    for(const e of cn.n4){const o=oth(e);const hyp=e==='R'?1:-1;
+      const wg=hyp*(X.vDevSide.L-X.vDevSide.R)>0?'L':'R',wgE=e==='R'?'L':'R',wt=hyp*(X.bielsch.pos-X.bielsch.neg)>0?'R':'L';
+      F.push('<b>Trochlear (IV) nerve palsy, '+e+' eye</b> (superior oblique): '+e+' hypertropia '+f1(Math.abs(X.dev0.v))+'° with extorsion '+f1(Math.abs(X.dev0.t))+'°. Three-step test: (1) '+e+' eye higher → depressor of the '+e+' eye or elevator of the '+o+' eye weak; (2) deviation larger on gaze to the '+wg+' ('+(wg===wgE?'consistent with a '+e+' superior oblique palsy':'not the pattern of a '+e+' superior oblique palsy')+'); (3) larger with head tilt to the '+wt+' ('+(wt===e?'Bielschowsky positive, '+e+' superior oblique':'not Bielschowsky positive')+'). Typical complaint: vertical or torsional diplopia, worst reading downward; head tilted away from the lesion.');}
     if(X.snMag>1.5||Math.abs(X.snT)>1.5){const parts=[];
       if(Math.abs(X.snH)>1)parts.push('horizontal (slow phase toward '+dirTxt(X.snH,'R','L')+')');
       if(Math.abs(X.snV)>1)parts.push('vertical ('+(X.snV>0?'downbeat':'upbeat')+')');
@@ -633,7 +653,7 @@ function runExam(){
     const lowH=Math.min(X.hit.R.g,X.hit.L.g);
     if(lowH<0.8)F.push('<b>Head-impulse test abnormal</b> toward '+(X.hit.R.g<X.hit.L.g?'R':'L')+' (gain '+lowH.toFixed(2)+') with '+(X.hit.R.g<X.hit.L.g?X.hit.R.catchup:X.hit.L.catchup)+' catch-up saccade(s) → unilateral '+(X.hit.R.g<X.hit.L.g?'R':'L')+' peripheral/nuclear canal-VOR deficit'+(X.hit.R.g<0.8&&X.hit.L.g<0.8?' (bilateral)':'')+'.');
     const ratR=X.sac.R.pL/X.sac.R.pR,ratL=X.sac.L.pR/X.sac.L.pL;
-    if(ratR<0.7||ratL<0.7){const side=ratR<ratL?'L':'R',bil=ratR<0.7&&ratL<0.7;const cv=side==='L'?X.convL:X.convR,cvH=side==='L'?H.convL:H.convR,cvOther=side==='L'?X.convR:X.convL;
+    if((ratR<0.7||ratL<0.7)&&!cn.n3.length){const side=ratR<ratL?'L':'R',bil=ratR<0.7&&ratL<0.7;const cv=side==='L'?X.convL:X.convR,cvH=side==='L'?H.convL:H.convR,cvOther=side==='L'?X.convR:X.convL;
       const lost=cv<0.5*cvH,midb=lost||(X.vgMax<0.6*H.vgMax);
       F.push('<b>'+(bil?'Bilateral internuclear ophthalmoplegia':'Internuclear ophthalmoplegia')+'</b>: slowed/limited adduction of the '+(bil?'both eyes':side+' eye')+', abducting-eye overshoot/nystagmus. <b>Convergence '+(midb?'LOST ('+(bil?'both eyes':'the '+side+' eye')+' does not adduct on near effort) → anterior INO: '+(bil?'bilateral midbrain MLF (WEBINO)':side+' midbrain MLF, near the oculomotor nucleus')+'.':'PRESERVED → posterior INO: '+(bil?'bilateral':side)+' pontine MLF.')+'</b> (pons vs midbrain is decided by convergence).');}
     {const dl=(s)=>X['lat'+s]-H['lat'+s];
@@ -644,16 +664,18 @@ function runExam(){
      const pr=X.sac.R.pR/H.sac.R.pR,pl=X.sac.L.pR/H.sac.L.pR;
      if(pr<0.7&&pl<0.7)F.push('<b>Slow saccades in both directions</b> (velocity '+(100*Math.min(pr,pl)).toFixed(0)+' % of normal)'+' → omnipause/pontine burst dysfunction or a diffuse brainstem disorder.');
      else if(Math.abs(X.latR-H.latR)<0.05&&Math.abs(X.latL-H.latL)<0.05&&(pl<0.7||pr<0.7)&&X.gainR>0.2&&X.gainL>0.2)F.push('<b>Unilateral slowing of horizontal saccades toward the '+(pl<pr?'L':'R')+'</b> → contralateral ('+(pl<pr?'R':'L')+') superior colliculus or brainstem burst pathway.');
-     const vr=Math.min(X.vs.pU/H.vs.pU,X.vs.pD/H.vs.pD);
-     if(vr<0.7&&!(X.vs.maxUp<20&&X.vs.pD/H.vs.pD>0.8))F.push('<b>Slowed vertical saccades</b> (up '+(100*X.vs.pU/H.vs.pU).toFixed(0)+' %, down '+(100*X.vs.pD/H.vs.pD).toFixed(0)+' %) with horizontal saccades '+(pr>0.8&&pl>0.8?'spared':'also affected')+' → bilateral riMLF (rostral midbrain); unilateral lesions cause only mild slowing and torsional quick-phase loss.');
-     if(X.vs.maxUp<20)F.push('<b>Limited upgaze</b> (reaches '+X.vs.maxUp.toFixed(0)+'° of 25° asked) with saccade velocity '+(X.vs.pU/H.vs.pU>0.8?'preserved':'reduced')+(X.vorUp<0.75*H.vorUp?'; upward VOR drive reduced to '+(100*X.vorUp/H.vorUp).toFixed(0)+' % while downward is '+(100*X.vorDown/H.vorDown).toFixed(0)+' %':'')+' → posterior commissure / dorsal midbrain (Parinaud syndrome); real patients also show convergence–retraction nystagmus and light–near dissociation (not modelled).');
+     const vr=Math.min(X.vs.pU/H.vs.pU,X.vs.pD/H.vs.pD),upL=X.vs.maxUp<20,dnL=X.vs.maxDown<20,vorUpLow=X.vorUp<0.75*H.vorUp;
+     if(upL&&dnL)F.push('<b>Vertical saccade palsy: gaze range limited both up and down</b> (up '+X.vs.maxUp.toFixed(0)+'°, down '+X.vs.maxDown.toFixed(0)+'° of 25° asked; vertical saccade velocity up '+(100*X.vs.pU/H.vs.pU).toFixed(0)+' %, down '+(100*X.vs.pD/H.vs.pD).toFixed(0)+' %) with horizontal saccades '+(pr>0.8&&pl>0.8?'spared':'also affected')+'. '+(vorUpLow?'The upward VOR drive is also reduced, so a dorsal midbrain component is likely.':'The vertical VOR (and so Bell phenomenon / doll\'s-head movements) is preserved, which makes it supranuclear: bilateral riMLF (a unilateral lesion mainly weakens downward saccades and torsional quick phases).'));
+     else if(upL)F.push('<b>Limited upgaze</b> (reaches '+X.vs.maxUp.toFixed(0)+'° of 25° asked; downgaze '+X.vs.maxDown.toFixed(0)+'°) with saccade velocity '+(X.vs.pU/H.vs.pU>0.8?'preserved':'reduced')+(vorUpLow?'; upward VOR drive reduced to '+(100*X.vorUp/H.vorUp).toFixed(0)+' % while downward is '+(100*X.vorDown/H.vorDown).toFixed(0)+' %':'')+' → posterior commissure / dorsal midbrain (Parinaud syndrome); real patients also show convergence–retraction nystagmus and light–near dissociation (not modelled).');
+     else if(dnL)F.push('<b>Limited downgaze</b> (reaches '+X.vs.maxDown.toFixed(0)+'° of 25° asked; upgaze '+X.vs.maxUp.toFixed(0)+'°) → riMLF / rostral midbrain (downgaze is lost first, as in progressive supranuclear palsy).');
+     else if(vr<0.7)F.push('<b>Slowed vertical saccades</b> (up '+(100*X.vs.pU/H.vs.pU).toFixed(0)+' %, down '+(100*X.vs.pD/H.vs.pD).toFixed(0)+' %) with horizontal saccades '+(pr>0.8&&pl>0.8?'spared':'also affected')+' → riMLF (rostral midbrain); unilateral lesions cause only mild slowing and torsional quick-phase loss.');
      const ml=Math.max(X.mem.R.lat-H.mem.R.lat,X.mem.L.lat-H.mem.L.lat),mg=Math.min(X.mem.R.gain,X.mem.L.gain);
      if((ml>0.06||mg<0.8)&&!F.some(s=>/visually-guided|absent/.test(s)))F.push('<b>Impaired memory-guided saccades</b> (latency +'+(ml*1000).toFixed(0)+' ms, minimum gain '+mg.toFixed(2)+') with intact reflexive saccades → frontal eye field (contralateral to the affected direction).');
      else if(ml>0.06||mg<0.8)F.push('Memory-guided saccades are also impaired, as expected from the same lesion (latency +'+(ml*1000).toFixed(0)+' ms, gain '+mg.toFixed(2)+').');
      if(X.antiErr>20)F.push('<b>Antisaccade errors</b> ('+X.antiErr.toFixed(0)+' % of trials look at the stimulus first, normal '+H.antiErr.toFixed(0)+' %) → failed voluntary inhibition: medial/dorsolateral frontal cortex (SEF/ACC), FEF or basal ganglia.');
     }
-    if(X.npc>10.5)F.push('<b>Convergence insufficiency</b>: near point receded to ≈'+X.npc.toFixed(0)+' cm (healthy ≈'+H.npc.toFixed(0)+' cm), maximum vergence '+X.vgMax.toFixed(0)+'° → midbrain (vergence/INC region), basal ganglia or bilateral MLF (WEBINO); a unilateral INO spares convergence.');
-    if(Math.abs(X.skew0)>0.8||Math.abs(X.ocr0)>1.5||Math.abs(X.svv0)>2.5){
+    if(X.npc>10.5&&!cn.n3.length)F.push('<b>Convergence insufficiency</b>: near point receded to ≈'+X.npc.toFixed(0)+' cm (healthy ≈'+H.npc.toFixed(0)+' cm), maximum vergence '+X.vgMax.toFixed(0)+'° → midbrain (vergence/INC region), basal ganglia or bilateral MLF (WEBINO); a unilateral INO spares convergence.');
+    if(!(cn.n3.length||cn.n4.length)&&(Math.abs(X.skew0)>0.8||Math.abs(X.ocr0)>1.5||Math.abs(X.svv0)>2.5)){
       const dir=X.svv0>0||X.ocr0>0?'R':'L';const lowEye=X.skew0<0?'R':X.skew0>0?'L':'–';
       F.push('<b>Ocular tilt reaction / verticality</b>: SVV '+f1(X.svv0)+'° ('+dirTxt(X.svv0,'toward R','toward L')+'), torsion '+f1(X.ocr0)+'°, skew R–L '+f1(X.skew0)+'° (lower eye: '+lowEye+') → '+(dirTxt(X.svv0,'R','L'))+'-versive tilt reaction; ipsiversive = lesion at/below the pontomedullary crossing, contraversive = pontomesencephalic/thalamic/cortical.');}
     if((X.gazeR+X.gazeL)/2>1.5)F.push('<b>Gaze-evoked nystagmus</b> ('+((X.gazeR+X.gazeL)/2).toFixed(1)+' corrective saccades/s at ±30°) → leaky neural integrator (NPH/MVN) or flocculus.');
@@ -661,7 +683,7 @@ function runExam(){
      if(ict>0.2)F.push('<b>Ictal (irritative) PIVC activity</b>: '+(Math.abs(sz)>0.05?'horizontal-torsional nystagmus with slow phase toward the '+(sz>0?'R':'L')+' (focus side), fast phase to the '+(sz>0?'L':'R')+' (contralateral to focus)':'bilateral foci cancel in net horizontal drift')+'; persists but is partly suppressed by fixation. Cortical (not peripheral) origin is suggested by the absence of canal or otolith loss and by paroxysmal onset in real patients.');}
     if(X.opRate>1)F.push(X.opKinds==='op'?'<b>Opsoclonus</b>: continuous multidirectional conjugate saccades without intersaccadic interval ('+X.opRate.toFixed(0)+'/s, persisting with fixation and in the dark; '+(100*X.opVertFrac).toFixed(0)+' % with a prominent vertical component) → disinhibited burst generators: omnipause neurons / brainstem–cerebellar (paraneoplastic, post-infectious).':'<b>Ocular flutter</b>: horizontal back-to-back saccades ('+X.opRate.toFixed(0)+'/s) without a pause → partial omnipause/burst-generator disinhibition (progresses to opsoclonus when more severe).');
     if(X.swjRate>0.1)F.push('<b>Square-wave jerks</b> ('+X.swjRate.toFixed(1)+'/s) during fixation → basal ganglia / superior colliculus disinhibition (Parkinsonian syndromes, PSP) or cerebellum.');
-    if(X.rangeR<12||X.rangeL<12){const sd=X.rangeR<X.rangeL?'R':'L',opp=sd==='R'?'L':'R',rg=Math.min(X.rangeR,X.rangeL),vorOk=Math.min(X.hit[opp].gR,X.hit[opp].gL)>0.6;F.push('<b>Horizontal gaze palsy toward the '+sd+'</b> (maximum '+sd+' gaze '+rg.toFixed(0)+'° of 20° asked) with the VOR '+(vorOk?'preserved → ipsilateral PPRF (saccade generator); a doll\'s-head manoeuvre moves the eyes':'also lost → ipsilateral abducens nucleus')+'.');}
+    if((X.rangeR<12||X.rangeL<12)&&!cn.n6.length&&!cn.n3.length){const sd=X.rangeR<X.rangeL?'R':'L',opp=sd==='R'?'L':'R',rg=Math.min(X.rangeR,X.rangeL),vorOk=Math.min(X.hit[opp].gR,X.hit[opp].gL)>0.6;F.push('<b>Horizontal gaze palsy toward the '+sd+'</b> (maximum '+sd+' gaze '+rg.toFixed(0)+'° of 20° asked) with the VOR '+(vorOk?'preserved → ipsilateral PPRF (saccade generator); a doll\'s-head manoeuvre moves the eyes':'also lost → ipsilateral abducens nucleus')+'.');}
     if(X.tauVOR>30)F.push('<b>Prolonged VOR time constant</b> ('+X.tauVOR.toFixed(0)+' s vs '+H.tauVOR.toFixed(0)+' s) → loss of velocity-storage inhibition and gravity dumping (nodulus/uvula).');
     if(X.tauVOR<14)F.push('<b>Shortened VOR time constant</b> ('+X.tauVOR.toFixed(1)+' s vs '+H.tauVOR.toFixed(1)+' s) → reduced velocity storage (e.g. vestibular commissural or nuclear disease).');
     if(X.pursuitGain<0.7)F.push('<b>Impaired smooth pursuit</b> (gain '+X.pursuitGain.toFixed(2)+') with catch-up saccades → flocculus/paraflocculus.');
@@ -775,6 +797,22 @@ const AN_INFO={
   f:['Final common path for ipsilateral horizontal conjugate gaze, for every eye movement type (saccade, pursuit, VOR).'],
   s:['Ipsilateral horizontal gaze palsy affecting saccades, pursuit and VOR, often with an ipsilateral facial palsy (facial colliculus).'],
   m:'All horizontal drive toward the lesioned side is scaled by 1−0.95·s in both eyes; vergence preserved.'},
+ N3:{t:'Oculomotor nerve (CN III): motor fibres',w:'From the oculomotor nucleus in the rostral midbrain through the subarachnoid space (beside the posterior communicating artery), cavernous sinus and superior orbital fissure. Supplies the medial, superior and inferior rectus, the inferior oblique and the levator palpebrae.',
+  f:['Adduction, elevation and depression of the eye, lid elevation, and convergence in that eye.'],
+  s:['Complete palsy: ptosis, eye down and out, limited adduction, elevation and depression, loss of convergence in that eye; abduction (VI) and intorsion (IV) are spared.','Pupil-sparing palsy is typically microvascular (diabetes, hypertension); a dilated pupil points to compression (aneurysm, herniation).','Differs from an INO: vertical ductions and the lid are involved, and there is no abducting-eye nystagmus.'],
+  m:'Adduction, vertical gain and convergence of that eye scaled by 1−0.95·s; resting exotropia 18°·s and hypotropia 6°·s fading as the eye is driven into the opposite field; ptosis 0.85·s. Superior-oblique action and cyclotorsion effects are simplified.'},
+ N3P:{t:'Oculomotor nerve (CN III): pupil fibres',w:'Parasympathetic fibres from the Edinger–Westphal nucleus run on the outside of the nerve, so compression hits them first, while ischaemia of the nerve centre often spares them.',
+  f:['Pupil constriction (light and near) and accommodation.'],
+  s:['Dilated, poorly reactive pupil, usually with a motor III palsy: compressive lesion until proven otherwise.'],
+  m:'Display only: pupil radius grows with s; light reflex is not simulated.'},
+ N4:{t:'Trochlear nerve (CN IV)',w:'The smallest cranial nerve and the only one that exits dorsally and decussates: the nucleus in the midbrain supplies the <i>contralateral</i> superior oblique. Long course makes it vulnerable to head trauma.',
+  f:['Superior oblique: intorsion, depression (especially when the eye is adducted).'],
+  s:['Hypertropia of the affected eye, extorsion, vertical or torsional diplopia worse on looking down and in (reading, stairs), head tilt away from the lesion.','Parks three-step: higher eye, worse in contralateral gaze, worse with ipsilateral head tilt (Bielschowsky).'],
+  m:'Affected eye: hypertropia 4°·s growing with adduction, down-gaze and ipsilateral head tilt; extorsion 5°·s. Magnitudes assumed; a nuclear IV lesion (contralateral palsy) is not modelled separately.'},
+ N6:{t:'Abducens nerve (CN VI)',w:'Leaves the pontomedullary junction, runs a long intracranial course over the petrous apex and through the cavernous sinus to the lateral rectus. Stretch by raised intracranial pressure is a classic false-localising sign.',
+  f:['Abduction of the ipsilateral eye only.'],
+  s:['Esotropia worse looking toward the affected side, horizontal diplopia, abduction deficit in one eye.','Contrast with a nuclear lesion: conjugate gaze palsy of both eyes toward the lesion, with VOR lost.'],
+  m:'Abduction of that eye scaled by 1−0.95·s (saccades, pursuit and VOR); resting esotropia 16°·s fading as the eye adducts. The other eye is normal.'},
  NI:{t:'NPH / MVN — horizontal neural integrator',w:'Nucleus prepositus hypoglossi and medial vestibular nucleus in the medulla, in closed loops with the flocculus and the vestibular nuclei.',
   f:['Integrates horizontal velocity commands (VOR, pursuit, saccade burst) into the eye-position signal that holds gaze.','Time constant of about 20–40 s when the cerebellar loop is intact.'],
   s:['Horizontal gaze-evoked nystagmus with centripetal drift, rebound nystagmus, post-saccadic drift, impaired pursuit and VOR cancellation.','Because the integrator is bilateral and midline, one slider covers both sides.'],
@@ -858,7 +896,7 @@ const AN_SHAPES=[ // [key, side, label, kind, cx, cy, rx, ry, fill]  (viewBox 76
  ['RIMLF','R','ri','e',336,374,14,10,'#cfe3c7'],['RIMLF','L','ri','e',424,374,14,10,'#cfe3c7'],
  ['VI','R','VI','e',326,420,17,14,'#cfe3c7'],['VI','L','VI','e',434,420,17,14,'#cfe3c7'],
  ['OPN','C','','e',380,404,7,7,'#cfe3c7'],
- ['PPRF','R','PP','e',320,454,17,12,'#cfe3c7'],['PPRF','L','PP','e',440,454,17,12,'#cfe3c7'],
+ ['PPRF','R','PP','e',320,454,17,12,'#cfe3c7'],['N3','R','III','e',296,372,14,10,'#f0d9a8'],['N3','L','III','e',464,372,14,10,'#f0d9a8'],['N4','R','IV','e',292,402,12,9,'#f0d9a8'],['N4','L','IV','e',468,402,12,9,'#f0d9a8'],['N6','R','VI n','e',286,436,15,10,'#f0d9a8'],['N6','L','VI n','e',474,436,15,10,'#f0d9a8'],['PPRF','L','PP','e',440,454,17,12,'#cfe3c7'],
  ['VN','R','VN','e',350,500,18,15,'#cfe3c7'],['VN','L','VN','e',410,500,18,15,'#cfe3c7'],
  ['NI','C','NPH','e',380,540,24,12,'#cfe3c7'],
  ['FLOC','R','Floc','e',196,515,25,20,'#f0e0b0'],['FLOC','L','Floc','e',564,515,25,20,'#f0e0b0'],
@@ -1027,9 +1065,25 @@ $('aboutBtn').onclick=()=>$('aboutPanel').classList.toggle('on');$('aboutX').onc
   hint:"Findings: no rightward movement of either eye, including the VOR; the doll's-head manoeuvre does not help.",
   why:'Loss of all conjugate rightward movements, including the VOR, identifies the abducens nucleus (motoneurons and interneurons). With a PPRF lesion the VOR is spared.'},
  {id:'rim',o:'Rostral interstitial nucleus of the MLF (riMLF), both sides',p:'Bilateral riMLF (vertical saccades)',g:'vert',label:'Bilateral riMLF lesion (vertical saccade palsy)',
-  v:'62-year-old with atrial fibrillation. Over a day he has become sleepy and has difficulty moving his eyes up and down.',
-  hint:'Findings: vertical saccades are slow while horizontal saccades are fast and normal.',
-  why:'Selectively slowed vertical (and torsional) saccades with normal horizontal saccades localise to the riMLF on both sides.'},
+  v:'62-year-old with atrial fibrillation. Over a day he has become sleepy and cannot voluntarily look up or down; he says his eyes will not follow a target vertically.',
+  hint:'Findings: voluntary vertical saccades are limited and slow in both directions, horizontal saccades are fast and normal, and the vertical vestibulo-ocular reflex (doll\'s head) still moves the eyes up and down.',
+  why:'Vertical saccades limited both up and down with horizontal saccades spared, and the vertical VOR preserved (so the eyes can still move), localise to the riMLF on both sides. A posterior commissure lesion limits upgaze only, with the upward VOR reduced.'},
+ {id:'n3c',o:'Oculomotor nerve, pupil involved (compressive)',p:'R oculomotor (III) nerve palsy, pupil-involving (compressive)',g:'cn',label:'Right oculomotor nerve palsy with dilated pupil (compressive)',
+  v:'48-year-old woman with a sudden severe headache two days ago, now with drooping of one eyelid and double vision when she lifts the lid.',
+  hint:'Findings: ptosis, the eye rests turned down and out, adduction, elevation and depression are limited, abduction is full, and the pupil is dilated and poorly reactive.',
+  why:'Ptosis, a down-and-out eye with limited adduction and vertical movement, and a dilated pupil indicate the oculomotor nerve with pupillary fibres involved, a compressive cause (for example a posterior communicating artery aneurysm) until proven otherwise. Unlike an INO, the lid and vertical ductions are affected.'},
+ {id:'n3m',o:'Oculomotor nerve, pupil spared (ischaemic)',p:'R oculomotor (III) nerve palsy, pupil-sparing (microvascular)',g:'cn',label:'Right oculomotor nerve palsy, pupil-sparing (microvascular)',
+  v:'66-year-old man with long-standing diabetes and hypertension. Two days of pain around one eye, followed by a drooping lid and double vision.',
+  hint:'Findings: ptosis, eye down and out with limited adduction, elevation and depression, abduction full, pupils equal and reactive.',
+  why:'A complete motor oculomotor palsy with spared pupil in a vasculopath is typically microvascular ischaemia of the nerve, because the parasympathetic fibres on its surface are relatively spared. Follow-up and imaging if the pupil becomes involved.'},
+ {id:'n4',o:'Trochlear nerve (CN IV)',p:'R trochlear (IV) nerve palsy',g:'cn',label:'Right trochlear nerve palsy',
+  v:'30-year-old after a motorcycle accident with a head injury. Since then he sees one image above the other and slightly tilted, worst when reading or going down stairs, and he holds his head tilted.',
+  hint:'Findings: one eye is higher in the primary position with extorsion, the vertical deviation is larger when looking to one side and larger when the head is tilted to the same side as the higher eye; horizontal movements are full and the lid and pupil are normal.',
+  why:'A hypertropia that is worse on contralateral gaze and on ipsilateral head tilt (Parks three-step test, Bielschowsky) with extorsion, and no ptosis or pupil change, is a trochlear nerve palsy, a common sequel of head trauma.'},
+ {id:'n6',o:'Abducens nerve (CN VI)',p:'R abducens (VI) nerve palsy',g:'cn',label:'Right abducens nerve palsy',
+  v:'35-year-old woman with two weeks of headache worse in the morning and horizontal double vision when she looks to one side. She had a viral illness a month ago.',
+  hint:'Findings: one eye does not abduct and rests turned in, the other eye moves normally in every direction, the VOR and saccades of the other eye are normal, adduction of the affected eye is normal.',
+  why:'Failure of abduction in one eye only, with esotropia worse toward that side, is an abducens nerve palsy. A nuclear lesion instead abolishes conjugate gaze to that side in both eyes. Raised intracranial pressure can cause it as a false-localising sign.'},
  {id:'pc',o:'Posterior commissure (dorsal midbrain)',p:'Posterior commissure (Parinaud: upgaze palsy)',g:'vert',label:'Posterior commissure / dorsal midbrain (Parinaud syndrome)',
   v:'24-year-old with morning headaches, nausea and vomiting for two months. He now has difficulty looking upward and tips his head back to see things.',
   hint:'Findings: upgaze range is very limited, upward saccades and upward VOR drive are reduced, downward movements are normal.',

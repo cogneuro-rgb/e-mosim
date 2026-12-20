@@ -8,7 +8,7 @@ E-MoSim is an eye movement simulator built to improve clinical understanding and
 
 ## Features
 - Virtual lesions at about 36 sites, with presets (neuritis, pontine and midbrain INO, WEBINO, PPRF and abducens nuclear palsy, riMLF vertical saccade palsy, oculomotor (pupil-sparing and pupil-involving), trochlear and abducens nerve palsies, oculomotor and trochlear nuclear lesions, Parinaud, opsoclonus, cerebellar, basal ganglia, cortical lesions and more)
-- Live bedside exam with a cartoon face: finger, head impulses, convergence, light on and off
+- Live bedside exam with a cartoon face (choose skin tone, hair colour and style, eye colour): finger, head impulses, convergence, light on and off
 - Full examination compared with a healthy reference, with findings that suggest the lesion site
 - Subjective visual vertical and a Hierarchical Gaussian Filter model of verticality perception
 - Vestibular rehabilitation (central compensation) simulator

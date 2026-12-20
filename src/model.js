@@ -35,6 +35,8 @@ const SITES = [
   { k: 'BG',   n: 'Basal ganglia (striatum/SNr)', lat: true,  g: 'Midbrain / thalamus / basal ganglia' },
   { k: 'FEF',  n: 'FEF (frontal eye field)',      lat: true,  g: 'Cortical eye fields' },
   { k: 'PEF',  n: 'PEF / LIP (parietal eye field)', lat: true, g: 'Cortical eye fields' },
+  { k: 'MT',   n: 'MT / MST (visual motion; pursuit)', lat: true, g: 'Cortical eye fields' },
+  { k: 'FEFP', n: 'FEF pursuit area (frontal)',   lat: true,  g: 'Cortical eye fields' },
   { k: 'PIVC', n: 'PIVC / insula: LESION',        lat: true, g: 'Vestibular cortex (PIVC)' },
   { k: 'PIVCs',n: 'PIVC: SEIZURE (irritative)',   lat: true, g: 'Vestibular cortex (PIVC)' },
   { k: 'MFC',  n: 'MFC: LESION (SEF/ACC)',        lat: true, g: 'Medial frontal cortex (MFC)' },
@@ -69,6 +71,8 @@ const PRESETS = {
   'R abducens nucleus (gaze palsy)': { VI: { R: 1 } },
   'R oculomotor (III) nerve palsy, pupil-sparing (microvascular)': { N3: { R: 1 } },
   'R oculomotor (III) nerve palsy, pupil-involving (compressive)': { N3: { R: 1 }, N3P: { R: 1 } },
+  'R MT/MST (ipsilateral pursuit deficit)': { MT: { R: 1 } },
+  'R FEF pursuit area (ipsilateral pursuit, memory pursuit lost)': { FEFP: { R: 1 } },
   'R trochlear (IV) nerve palsy': { N4: { R: 1 } },
   'R trochlear nucleus (contralateral L superior oblique palsy)': { N4N: { R: 1 } },
   'R oculomotor nucleus (R III palsy, bilateral ptosis, L elevation weak)': { N3N: { R: 1 } },
@@ -136,7 +140,10 @@ function derive(les, opt) {
   // pursuit / fixation loop
   D.Gp = 2.0; D.ff = 0.75; D.tauF = 0.15; D.delay = 0.08;
   D.purS = { R: (1 - 0.85 * S('FLOC', 'R')) * (1 - 0.95 * S('PPRF', 'R')), L: (1 - 0.85 * S('FLOC', 'L')) * (1 - 0.95 * S('PPRF', 'L')) };
-  D.purSV = 1 - 0.5 * flocMean;
+  D.purSV = (1 - 0.5 * flocMean) * (1 - 0.5 * Math.min(S('MT', 'L'), S('MT', 'R'))) * (1 - 0.4 * Math.min(S('FEFP', 'L'), S('FEFP', 'R')));
+  // cortical pursuit stages (ipsilateral): MT/MST = visual motion (retinal slip and target velocity, mainly the ipsilateral direction, and the contralateral hemifield);
+  // FEF pursuit area = gain / extraretinal (predictive, memory) drive
+  D.mtS = { R: S('MT', 'R'), L: S('MT', 'L') }; D.fefpS = { R: S('FEFP', 'R'), L: S('FEFP', 'L') };
   // saccades
   const bg = mx('BG');
   D.sacLat = 0.15 + 0.03 * bg;                          // reflexive latency: BG (SNr -> SC) only mildly
@@ -277,6 +284,12 @@ function protocol(name, p) {
     case 'pursuit': {
       const f = p.freq || 0.4, A = p.amp || 20; P.dur = 10; P.f = f; P.A = A;
       P.tgt = (t) => far(A * Math.sin(2 * Math.PI * f * t), 0, A * 2 * Math.PI * f * Math.cos(2 * Math.PI * f * t), 0); break; }
+    case 'purblank': { // constant-velocity ramps (12 deg/s) to the right then to the left; target blanked for the last 1.2 s of each ramp (memory / extraretinal pursuit)
+      P.dur = 8;
+      P.tgt = (t) => { let h, hv, vis = true;
+        if (t < 0.5) { h = -18; hv = 0; } else if (t < 3.5) { h = -18 + 12 * (t - 0.5); hv = 12; if (t >= 2.3) vis = false; }
+        else if (t < 4.5) { h = 18; hv = 0; } else if (t < 7.5) { h = 18 - 12 * (t - 4.5); hv = -12; if (t >= 6.3) vis = false; } else { h = -18; hv = 0; }
+        return { vis, h, v: 0, hv, vv: 0, verg: 0 }; }; break; }
     case 'npc': { // near point of convergence: target from 40 cm to 3 cm over 14 s
       P.dur = 17; P.dist = (t) => t < 1 ? 40 : t < 15 ? 40 - 37 * (t - 1) / 14 : 3;
       P.tgt = (t) => ({ vis: true, h: 0, v: 0, hv: 0, vv: 0, verg: vergDemand(P.dist(t)) }); break; }
@@ -353,16 +366,22 @@ function makeEngine(les, opt) {
       let slipH = 0, slipV = 0;
       if (T.vis && !supp) {
         const ev = E[view]; slipH = T.hv - H.yv - (ev.h - pvH) / dt; slipV = T.vv - H.pv - (ev.v - pvV) / dt;
+        const ecc = T.h - (hy + ev.h);                                         // target in the right hemifield is processed by the LEFT MT, and vice versa
+        if (ecc > 1.5) slipH *= 1 - 0.6 * D.mtS.L; else if (ecc < -1.5) slipH *= 1 - 0.6 * D.mtS.R;
       }
       const dSH = bSH[bi], dSV = bSV[bi], dTH = bTH[bi], dTV = bTV[bi];
       bSH[bi] = slipH; bSV[bi] = slipV; bTH[bi] = T.vis ? T.hv : 0; bTV[bi] = T.vis ? T.vv : 0; bi = (bi + 1) % nd;
       if (T.vis) {
         if (!supp) {
           let uH = D.Gp * dSH + D.ff * dTH, uV = D.Gp * dSV + D.ff * dTV;
+          { const sd = uH > 0 ? 'R' : 'L';   // direction = side of the lesion that impairs it (ipsilateral)
+            const mt = 1 - 0.85 * D.mtS[sd], fp = (1 - 0.5 * D.fefpS[sd]);
+            uH = D.Gp * dSH * mt * fp + D.ff * dTH * mt * fp * (1 - 0.6 * D.fefpS[sd]); }
           uH *= (uH > 0 ? D.purS.R : D.purS.L); uV *= D.purSV * (uV > 0 ? D.pcPur : 1);
           pH += dt * (uH - pH) / D.tauF; pV += dt * (uV - pV) / D.tauF;
         }
-      } else { pH -= dt * pH / 0.3; pV -= dt * pV / 0.3; }
+      } else { const sdm = pH > 0 ? 'R' : 'L', tauM = 0.3 + 0.9 * (1 - 0.9 * D.fefpS[sdm]);   // extraretinal (memory) pursuit persists while the target is blanked; FEF pursuit area lesion shortens it
+        pH -= dt * pH / tauM; pV -= dt * pV / 0.3; }
       pH = clamp(pH, -100, 100); pV = clamp(pV, -100, 100);
       vhS = vh + pH; vvS = vv + pV; vtS = vt;
       vsH += dt * (vhS - vsH) / 0.15; vsV += dt * (vvS - vsV) / 0.15; vsT += dt * (vtS - vsT) / 0.15;
@@ -621,6 +640,14 @@ function exam(les, opt) {
   // pursuit
   O = run('pursuit'); const pf = sinFit(O, O.sh, 0.4, 2.5, 10);
   X.pursuitGain = pf.amp / (20 * 2 * Math.PI * 0.4);
+  { const tvel = (t) => 20 * 2 * Math.PI * 0.4 * Math.cos(2 * Math.PI * 0.4 * t);
+    const dirG = (Ox, t0, t1, sgn) => { let a = 0, b = 0; for (let i = idx(Ox, t0); i < idx(Ox, t1); i++) { const tv = tvel(Ox.t[i]); if (sgn * tv > 8) { a += Ox.sh[i] * tv; b += tv * tv; } } return b ? a / b : 0; };
+    X.purDir = { R: dirG(O, 2.5, 10, 1), L: dirG(O, 2.5, 10, -1) };                                   // slow-phase gain to the right / left (visible target)
+    const Ob = run('purblank'), mv = (a, b, s) => s * meanRange(Ob.sh, Ob, a, b) / 12;
+    X.purMem = { R: mv(2.5, 3.3, 1), L: mv(6.5, 7.3, -1), visR: mv(1.5, 2.2, 1), visL: mv(5.5, 6.2, -1) };   // slow-phase gain with the target blanked, and just before blanking
+    X.purMem.rR = X.purMem.visR > 0.1 ? X.purMem.R / X.purMem.visR : 0; X.purMem.rL = X.purMem.visL > 0.1 ? X.purMem.L / X.purMem.visL : 0;
+  }
+  X.pursuitDirR = X.purDir.R; 
   return X;
 }
 
@@ -780,6 +807,11 @@ function selfTest() {
     T('Bilateral riMLF: horizontal saccades spared', Ri.sac.R.pR / H.sac.R.pR, 0.8, 1.2);
     const Pc = exam(presetLesions('Posterior commissure (Parinaud: upgaze palsy)'), {});
     T('PC: maximum upward gaze limited (deg)', Pc.vs.maxUp, 0, 8, 'deg'); T('PC: upward slow-phase VOR drive (pitch sinusoid) reduced vs healthy', Pc.vorUp / H.vorUp, 0.3, 0.7, ''); T('PC: downward slow-phase VOR preserved', Pc.vorDown / H.vorDown, 0.8, 1.2, ''); T('Healthy: maximum upward gaze reaches target (deg)', H.vs.maxUp, 22, 27, 'deg');
+    { T('Healthy: pursuit gain is symmetric (R/L)', H.purDir.R / H.purDir.L, 0.9, 1.1, ''); T('Healthy: pursuit kept when target blanked (fraction)', H.purMem.rR, 0.45, 0.85, '');
+      const Mt = exam(presetLesions('R MT/MST (ipsilateral pursuit deficit)'), {});
+      T('R MT/MST: pursuit toward R impaired', Mt.purDir.R, 0, 0.45, ''); T('R MT/MST: pursuit toward L normal', Mt.purDir.L, 0.7, 1.05, ''); T('R MT/MST: blanked-target fraction kept in proportion', Mt.purMem.rR, 0.45, 0.85, '');
+      const Fp = exam(presetLesions('R FEF pursuit area (ipsilateral pursuit, memory pursuit lost)'), {});
+      T('R FEF pursuit area: pursuit toward R impaired', Fp.purDir.R, 0, 0.65, ''); T('R FEF pursuit area: pursuit toward L normal', Fp.purDir.L, 0.7, 1.05, ''); T('R FEF pursuit area: memory pursuit fraction lost', Fp.purMem.rR, 0, 0.4, ''); }
     { const Rm = exam(presetLesions('Bilateral riMLF (vertical saccades)'), {});
       T('riMLF bilateral: maximum upward saccadic gaze limited (deg)', Rm.vs.maxUp, 0, 8, 'deg'); T('riMLF bilateral: maximum downward saccadic gaze limited (deg)', Rm.vs.maxDown, 0, 8, 'deg');
       T('riMLF bilateral: horizontal saccade peak velocity spared (ratio)', Rm.sac.R.pR / H.sac.R.pR, 0.85, 1.15, ''); T('riMLF bilateral: upward VOR preserved', Rm.vorUp / H.vorUp, 0.8, 1.2, '');
@@ -845,8 +877,8 @@ function selfTest() {
     for (let i = 2000; i < 4000; i++) { const r = e2.step(i * DT, { yv: 0, pv: 0, rv: 0 }, dark); if (i > 3000) { acc += r.sh; c++; } }
     T('Live lesion switch: nystagmus appears after R labyrinth lesion (SPV)', acc / c, 8, 25, 'deg/s'); }
   // numerical stability at maximal lesions
-  let fin = 1; for (const k of ['LAB', 'VN', 'MLF', 'NI', 'FLOC', 'NOD', 'FAS', 'BG', 'PPRF', 'OPN', 'RIMLF', 'PC', 'SC', 'FEF', 'PEF', 'INC', 'VI', 'N3', 'N3P', 'N4', 'N6', 'N3N', 'N4N']) { const L = blank(); L[k].L = 1; L[k].R = 1;
-    for (const p of ['spont_fix', 'saccade', 'hit', 'pursuit', 'vsac', 'memsac', 'antisac']) { const O = simulate(protocol(p), L, {}); for (const a of [O.Rh, O.Lh, O.Rv, O.Rt, O.sh]) for (let i = 0; i < O.n; i += 7) if (!isFinite(a[i]) || Math.abs(a[i]) > 400) fin = 0; } }
+  let fin = 1; for (const k of ['LAB', 'VN', 'MLF', 'NI', 'FLOC', 'NOD', 'FAS', 'BG', 'PPRF', 'OPN', 'RIMLF', 'PC', 'SC', 'FEF', 'PEF', 'INC', 'VI', 'N3', 'N3P', 'N4', 'N6', 'N3N', 'N4N', 'MT', 'FEFP']) { const L = blank(); L[k].L = 1; L[k].R = 1;
+    for (const p of ['spont_fix', 'saccade', 'hit', 'pursuit', 'purblank', 'vsac', 'memsac', 'antisac']) { const O = simulate(protocol(p), L, {}); for (const a of [O.Rh, O.Lh, O.Rv, O.Rt, O.sh]) for (let i = 0; i < O.n; i += 7) if (!isFinite(a[i]) || Math.abs(a[i]) > 400) fin = 0; } }
   T('Numerical stability: finite and bounded under every bilateral lesion', fin, 1, 1);
   return rows;
 }

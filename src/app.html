@@ -570,7 +570,7 @@ function drawTraces(){
 
 /* ---------- pathway diagram ---------- */
 const NODES=[ // key, label, x, y, side(R/L/C)
- ['MFC','MFC (SEF/ACC)',280,22,'C'],
+ ['MFC','MFC (SEF/ACC)',280,22,'C'],['MT','MT / MST',70,22,'R'],['MT','MT / MST',490,22,'L'],['FEFP','FEF pursuit',170,22,'R'],['FEFP','FEF pursuit',390,22,'L'],
  ['PIVC','PIVC',70,58,'R'],['PIVC','PIVC',490,58,'L'],['FEF','FEF',170,58,'R'],['FEF','FEF',390,58,'L'],['BG','Basal ganglia',280,58,'C'],
  ['THAL','Thalamus',70,94,'R'],['THAL','Thalamus',490,94,'L'],['PEF','PEF / LIP',170,94,'R'],['PEF','PEF / LIP',390,94,'L'],
  ['INC','INC',70,130,'R'],['INC','INC',490,130,'L'],['SC','Sup. coll.',170,130,'R'],['SC','Sup. coll.',390,130,'L'],['PC','Post. comm.',280,130,'C'],
@@ -582,7 +582,7 @@ const NODES=[ // key, label, x, y, side(R/L/C)
  ['LAB','Labyrinth',70,366,'R'],['LAB','Labyrinth',490,366,'L'],['UTR','Utricle',70,402,'R'],['UTR','Utricle',490,402,'L']];
 const EDGE_DEF=[ // [keyA,sideA,keyB,sideB]; 'S' = same side in a pair, 'X' = opposite side
  ['LAB','S','VN'],['UTR','S','VN'],['VN','S','FLOC'],['VN','S','FAS'],['VN','S','MLF'],['VN','S','VI'],['VI','S','PPRF'],['VI','S','N6'],['MLFM','S','N3'],['VN','X','N4'],['VN','X','N3'],['INC','S','N3'],['RIMLF','S','N3'],['INC','X','N4'],['RIMLF','X','N4'],['MLF','S','MLFM'],['MLFM','S','INC'],['INC','S','THAL'],['THAL','S','PIVC'],
-['FEF','S','SC'],['PEF','S','SC'],['SC','X','PPRF'],['SC','S','RIMLF'],['RIMLF','S','INC'],['FEF','S','MFC'],['PIVC','S','MFC'],['BG','FEF'],['BG','SC'],
+['MT','S','FEFP'],['MT','S','PEF'],['FEFP','S','FEF'],['FEFP','S','FLOC'],['MT','S','FLOC'],['FEF','S','SC'],['PEF','S','SC'],['SC','X','PPRF'],['SC','S','RIMLF'],['RIMLF','S','INC'],['FEF','S','MFC'],['PIVC','S','MFC'],['BG','FEF'],['BG','SC'],
  ['OPN','PPRF'],['OPN','RIMLF'],['NI','VN'],['PC','INC'],['NOD','VN'],['FLOC','NI'],['PEF','FEF']];
 const EDGES=[];
 (function(){const f=(k,sd)=>NODES.findIndex(n=>n[0]===k&&n[4]===sd);
@@ -601,7 +601,7 @@ function drawPath(){
     c.fillStyle=lesColor(s);c.globalAlpha=0.18+0.82*Math.max(s,0.25);c.beginPath();c.roundRect?c.roundRect(x-48,y-13,96,26,7):c.rect(x-48,y-13,96,26);c.fill();c.globalAlpha=1;
     c.strokeStyle=s>0?'#7a1f16':'#7aa890';c.lineWidth=s>0?2:1;c.stroke();
     {const tx=(n[4]==='C'?'':n[4]+' ')+n[1]+(s>0?'  '+Math.round(s*100)+'%':'');c.fillStyle='#10202a';let fs=12.5;c.font='600 '+fs+'px system-ui';while(c.measureText(tx).width>88&&fs>8){fs-=0.5;c.font='600 '+fs+'px system-ui';}c.fillText(tx,x,y+4);c.font='600 12.5px system-ui';}}
-  c.fillStyle='#4b5563';c.font='12px system-ui';c.textAlign='left';c.fillText('R (screen left)',6,12);c.textAlign='right';c.fillText('L',554,10);
+  c.fillStyle='#4b5563';c.font='12px system-ui';c.textAlign='left';c.fillText('R (patient right = screen left)',6,438);c.textAlign='right';c.fillText('L',554,438);
   c.restore();
 }
 const PV={s:1,x:0,y:0};
@@ -660,7 +660,7 @@ function runExam(){
     R('Gaze-evoked corrective saccades (/s)',(X.gazeR+X.gazeL)/2,(H.gazeR+H.gazeL)/2,d1,(X.gazeR+X.gazeL)/2>1);
     R('VOR time constant (s)',X.tauVOR,H.tauVOR,d1,X.tauVOR<14);
     R('Sinusoidal VOR gain 0.2 Hz',X.vorGain,H.vorGain,d2,Math.abs(X.vorGain-H.vorGain)>0.15);
-    R('Smooth-pursuit gain',X.pursuitGain,H.pursuitGain,d2,X.pursuitGain<0.7);
+    R('Smooth-pursuit gain',X.pursuitGain,H.pursuitGain,d2,X.pursuitGain<0.7);R('  pursuit gain to the R',X.purDir.R,H.purDir.R,d2,X.purDir.R<0.6);R('  pursuit gain to the L',X.purDir.L,H.purDir.L,d2,X.purDir.L<0.6);R('  memory pursuit, target blanked: fraction kept, R / L',X.purMem.rR,H.purMem.rR,d2,X.purMem.rR<0.45);R('  memory pursuit to the L',X.purMem.rL,H.purMem.rL,d2,X.purMem.rL<0.45);
     const F=[];
     const M=X.mot,oth=e=>e==='R'?'L':'R',cn={n3:[],n4:[],n6:[]};
     for(const e of ['R','L']){
@@ -716,7 +716,12 @@ function runExam(){
     if((X.rangeR<12||X.rangeL<12)&&!cn.n6.length&&!cn.n3.length){const sd=X.rangeR<X.rangeL?'R':'L',opp=sd==='R'?'L':'R',rg=Math.min(X.rangeR,X.rangeL),vorOk=Math.min(X.hit[opp].gR,X.hit[opp].gL)>0.6;F.push('<b>Horizontal gaze palsy toward the '+sd+'</b> (maximum '+sd+' gaze '+rg.toFixed(0)+'° of 20° asked) with the VOR '+(vorOk?'preserved → ipsilateral PPRF (saccade generator); a doll\'s-head manoeuvre moves the eyes':'also lost → ipsilateral abducens nucleus')+'.');}
     if(X.tauVOR>30)F.push('<b>Prolonged VOR time constant</b> ('+X.tauVOR.toFixed(0)+' s vs '+H.tauVOR.toFixed(0)+' s) → loss of velocity-storage inhibition and gravity dumping (nodulus/uvula).');
     if(X.tauVOR<14)F.push('<b>Shortened VOR time constant</b> ('+X.tauVOR.toFixed(1)+' s vs '+H.tauVOR.toFixed(1)+' s) → reduced velocity storage (e.g. vestibular commissural or nuclear disease).');
-    if(X.pursuitGain<0.7)F.push('<b>Impaired smooth pursuit</b> (gain '+X.pursuitGain.toFixed(2)+') with catch-up saccades → flocculus/paraflocculus.');
+    {const dR=X.purDir.R,dL=X.purDir.L,lo=Math.min(dR,dL),hi=Math.max(dR,dL);
+      if(lo<0.6&&lo<0.7*hi){const side=dR<dL?'R':'L',mem=side==='R'?X.purMem.rR:X.purMem.rL,memH=side==='R'?H.purMem.rR:H.purMem.rL;
+        F.push('<b>Unidirectional smooth-pursuit deficit toward the '+side+'</b> (gain '+lo.toFixed(2)+' toward '+side+' vs '+hi.toFixed(2)+' toward the other side) with catch-up saccades: an '+side+'-sided lesion in the pursuit pathway (ipsilateral). '+
+          (mem<0.65*memH?'Pursuit is <b>not maintained when the target is blanked</b> (fraction kept '+mem.toFixed(2)+' vs '+memH.toFixed(2)+' healthy): the extraretinal (predictive, memory) drive is lost → <b>'+side+' frontal eye field pursuit area</b> (also the dorsolateral pontine nucleus / cerebellar projection).'
+            :'Blanked-target (memory) pursuit is kept in proportion to the visible-target pursuit, so the visual-motion signal is the weak link → <b>'+side+' MT/MST</b> (parieto-occipito-temporal junction); look for a contralateral homonymous field defect or loss of motion perception in the contralateral hemifield. A flocculus/paraflocculus or pontine lesion gives the same asymmetry and also impairs fixation suppression.'));}
+      else if(X.pursuitGain<0.7)F.push('<b>Impaired smooth pursuit</b> (gain '+X.pursuitGain.toFixed(2)+') in both directions with catch-up saccades → flocculus/paraflocculus (bilateral cerebellar), or bilateral cortical lesions.');}
     if(X.sacExtra>8&&X.snMag<1.5&&(X.gazeR+X.gazeL)<1.5)F.push('<b>Saccadic dysmetria / extra corrective saccades</b> ('+X.sacExtra+' extra) → fastigial / vermis or basal ganglia.');
     if(X.opRate>2){const keep=/Opsoclonus|flutter|Slow saccades|Head-impulse|VOR time constant|Spontaneous nystagmus|Internuclear/;for(let i=F.length-1;i>=0;i--)if(!keep.test(F[i]))F.splice(i,1);
       F.push('<span style="color:#7a5200">Latency, gain, pursuit, upgaze and tilt measures are not interpretable while continuous saccadic intrusions are present, so those findings are withheld.</span>');}
@@ -908,6 +913,14 @@ const AN_INFO={
   f:['Selects the saccade target and triggers the burst generators; fixation zone at the rostral pole.','Contributes to express saccades and visual orienting.'],
   s:['Unilateral lesions: contralateral saccades with longer latency, mild hypometria and slowing; recovery over weeks.','Bilateral lesions: marked saccade deficits, often with preserved pursuit and VOR.'],
   m:'For saccades to the side opposite the lesion: latency +0.12 s·s, gain −20 %, duration ×(1+0.6·s) and memory-guided gain −10 %.'},
+ MT:{t:'MT / MST (middle temporal and medial superior temporal areas)',w:'Parieto-occipito-temporal junction. MT encodes the speed and direction of visual motion in the contralateral hemifield; MST integrates it with eye and head movement and projects to the frontal pursuit area, the dorsolateral pontine nucleus and the cerebellum.',
+  f:['Visual motion signal for smooth pursuit (retinal slip and target velocity); motion perception.'],
+  s:['Ipsilateral (toward the lesion) pursuit deficit with catch-up saccades; pursuit of targets in the contralateral hemifield is also poor.','Misjudged speed of moving objects; often a contralateral homonymous field defect or hemianopia.','Memory (blanked-target) pursuit is kept in proportion to visual pursuit; saccades to stationary targets are normal.'],
+  m:'Retinal slip and target-velocity signals toward the lesioned side are scaled by 1−0.85·s, and the slip signal from the contralateral hemifield by 1−0.6·s; the vertical pursuit loses only when both sides are lesioned. Retinotopic and speed-tuning detail is not modelled.'},
+ FEFP:{t:'Frontal eye field: pursuit area (FEFsem)',w:'Posterior to the saccade part of the frontal eye field, in the arcuate sulcus. It sets the gain of pursuit, uses extraretinal (efference-copy) and predictive information, and projects to the pons (dorsolateral pontine nucleus) and cerebellum.',
+  f:['Gain control and initiation of pursuit; maintains and predicts target motion when it is briefly blanked.'],
+  s:['Ipsilateral pursuit deficit with catch-up saccades.','Pursuit is not maintained when the target is blanked or predictable (memory-guided and anticipatory pursuit are reduced).','Often with contralateral saccade deficits from the neighbouring frontal eye field.'],
+  m:'Pursuit gain toward the lesioned side × (1−0.5·s), target-velocity (extraretinal) feed-forward × (1−0.6·s) more, and the blanked-target decay time constant falls from 1.2 s toward 0.3 s. Prediction of periodic target motion is not modelled.'},
  FEF:{t:'Frontal eye field (FEF)',w:'Precentral sulcus / posterior middle frontal gyrus (Brodmann area 8). Drives contralateral saccades directly and via the SC and basal ganglia.',
   f:['Voluntary saccades: memory-guided, predictive and antisaccade commands; initiation of contralateral smooth pursuit.','Contralateral saccade target selection.'],
   s:['Acute: contralateral saccade deficit with ipsilesional gaze deviation (recovers within days to weeks).','Chronic: impaired memory-guided and antisaccade performance, hypometric contralateral saccades; reflexive saccades largely normal.','Irritative (seizure): contralateral versive eye and head deviation (not modelled).'],
@@ -923,6 +936,7 @@ const AN_INFO={
 };
 const AN_SHAPES=[ // [key, side, label, kind, cx, cy, rx, ry, fill]  (viewBox 760 x 700, midline x=380)
  ['MFC','R','MFC','e',354,100,22,44,'#c9d9ee'],['MFC','L','MFC','e',406,100,22,44,'#c9d9ee'],
+ ['FEFP','R','FEFp','e',262,160,26,17,'#b9ccea'],['FEFP','L','FEFp','e',498,160,26,17,'#b9ccea'],['MT','R','MT','e',214,326,24,17,'#d7c9ee'],['MT','L','MT','e',546,326,24,17,'#d7c9ee'],
  ['FEF','R','FEF','e',228,125,32,22,'#c9d9ee'],['FEF','L','FEF','e',532,125,32,22,'#c9d9ee'],
  ['PIVC','R','PIVC','e',168,208,44,32,'#d7c9ee'],['PIVC','L','PIVC','e',592,208,44,32,'#d7c9ee'],
  ['PEF','R','PEF','e',252,285,32,21,'#d7c9ee'],['PEF','L','PEF','e',508,285,32,21,'#d7c9ee'],
@@ -1086,6 +1100,14 @@ $('aboutBtn').onclick=()=>$('aboutPanel').classList.toggle('on');$('aboutX').onc
   v:'60-year-old hypertensive man, two days after a stroke. Family say he does not look toward people who speak from one side unless asked, although he sees them when they stand in front. Limb power is normal.',
   hint:'Findings: reflexive saccades nearly normal, but voluntary and memory-guided saccades to the left are delayed and hypometric.',
   why:'Reflexive saccades are nearly spared while memory-guided and voluntary saccades to the contralateral (left) side are delayed and hypometric: frontal eye field.'},
+ {id:'mt',o:'Right MT/MST (parieto-occipito-temporal)',p:'R MT/MST (ipsilateral pursuit deficit)',g:'eyefield',label:'Right MT/MST lesion (visual-motion pursuit)',
+  v:'64-year-old woman with a right occipito-temporal stroke. She misjudges the speed of cars coming from her left and cannot keep her eyes on a moving person, who seems to jump ahead.',
+  hint:'Findings: smooth pursuit toward the right is poor with catch-up saccades, pursuit toward the left is normal, and when a moving target is blanked the right-ward drive is reduced only in proportion to the pursuit before blanking; saccades to stationary targets are normal.',
+  why:'Poor ipsilateral (right-ward) pursuit with normal saccades to stationary targets and a loss of motion perception in the contralateral field localises to MT/MST. The blanked-target test separates it from the frontal pursuit area, where memory pursuit is lost out of proportion.'},
+ {id:'fefp',o:'Right frontal eye field, pursuit area',p:'R FEF pursuit area (ipsilateral pursuit, memory pursuit lost)',g:'eyefield',label:'Right frontal eye field pursuit-area lesion',
+  v:'58-year-old man after a right frontal infarct. He cannot smoothly follow a moving finger toward the right and loses it if it is briefly hidden. Limb power and vision are normal.',
+  hint:'Findings: pursuit toward the right is slow with catch-up saccades; when a moving target is briefly blanked, the pursuit toward the right stops almost at once instead of continuing; pursuit toward the left is normal.',
+  why:'Ipsilateral pursuit loss with failure to maintain pursuit when the target is blanked (loss of extraretinal and predictive drive) localises to the frontal pursuit area; with MT/MST the memory pursuit is kept in proportion.'},
  {id:'pef',o:'Right parietal eye field',p:'R parietal eye field lesion',g:'eyefield',label:'Right parietal eye field lesion',
   v:'68-year-old man, three days after a stroke. He bumps into things on one side and is slow to notice objects that appear there. No double vision.',
   hint:'Findings: reflexive saccades to the left are markedly delayed with mild hypometria; voluntary saccades less affected.',

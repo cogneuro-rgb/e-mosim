@@ -14,6 +14,7 @@ E-MoSim is an eye movement simulator built to improve clinical understanding and
 - Vestibular rehabilitation (central compensation) simulator
 - Anatomy page and a mathematics page with every equation
 - Case-based quiz (28 cases) in which the lesion is hidden until you answer
+- Smooth pursuit with cortical stages (MT/MST visual motion, FEF pursuit area), directional gains and a blanked-target test
 - Parameter fitting for VOR dynamics and the HGF
 - Runs fully offline; installable as an app
 

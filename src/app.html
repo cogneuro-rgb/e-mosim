@@ -197,6 +197,12 @@ canvas#cartoon{cursor:crosshair;touch-action:none}
   <div class="pane" id="p-rehab">
    <b>Vestibular rehabilitation and central compensation</b>
    <div class="note" style="line-height:1.35">After a peripheral loss the brain recovers by three mechanisms: <b>adaptation</b> (recalibrating VOR gain with retinal-slip error, needs head movement while looking at a target: gaze-stabilisation exercises, cerebellar flocculus), <b>habituation</b> (repeating movements that provoke symptoms reduces the response) and <b>substitution</b> (catch-up/anticipatory saccades, smooth pursuit, somatosensory and visual cues; balance training). <b>Static compensation</b> (resting asymmetry and spontaneous nystagmus) is rapid; <b>dynamic compensation</b> (VOR gain for fast head turns) is slower and incomplete. Early activity helps; bed rest and long-term vestibular suppressants slow compensation. The numbers below are illustrative assumptions, not fitted data.</div>
+   <div id="exGuide" style="border:1px solid #d9d4c8;border-radius:10px;padding:8px;margin:8px 0;background:#fffdf8">
+    <div class="row" style="gap:8px"><b>Exercise guide (animated)</b><select id="exSel" style="flex:1;min-width:0"></select><button id="exPlay">Pause</button></div>
+    <canvas id="exCv" width="440" height="230" style="width:100%;aspect-ratio:440/230;background:#fbfaf7;border-radius:8px"></canvas>
+    <div id="exCap" style="font-weight:600;color:#2a5f74;margin:4px 0"></div>
+    <div id="exHow" class="note" style="line-height:1.4"></div>
+   </div>
    <div class="row"><label style="flex:1">Programme <select id="rhProg" style="width:100%"></select></label></div>
    <div class="row"><label>Exercise <b id="rhDoseV">30</b> min/day <input id="rhDose" type="range" min="0" max="60" step="5" value="30" style="width:110px"></label>
     <label>Weeks <b id="rhWkV">12</b> <input id="rhWk" type="range" min="4" max="26" value="12" style="width:90px"></label></div>
@@ -493,14 +499,6 @@ function drawCartoon(){
   const nn=Math.max(0,Math.min(1,(f.vg||0)/30));
   drawEye(c,-72+fx,-28+fy,Object.assign({n:nn},f.R,{h:f.hy+f.R.h,v:f.hp+f.R.v}),'R eye');
   drawEye(c,72+fx,-28+fy,Object.assign({n:nn},f.L,{h:f.hy+f.L.h,v:f.hp+f.L.v}),'L eye');
-  {const dv=f.R.v-f.L.v, dt=f.R.t-f.L.t; // vertical misalignment and cyclo-rotation guides (from model output)
-   if(Math.abs(dv)>1.2||Math.abs(dt)>2.5){
-    const yR=-28+fy-Math.sin((f.hp+f.R.v)*D2R)*40, yL=-28+fy-Math.sin((f.hp+f.L.v)*D2R)*40;
-    c.save();
-    c.setLineDash([]);c.fillStyle='#b01e1e';c.font='700 13px system-ui';c.textAlign='center';
-    const pill=(t,x)=>{const tw=c.measureText(t).width;c.fillStyle='rgba(255,255,255,.92)';c.fillRect(x-tw/2-5,56+fy,tw+10,20);c.fillStyle='#b01e1e';c.fillText(t,x,71+fy);};
-    if(Math.abs(dv)>1.2)pill((dv>0?'R':'L')+' hypertropia '+Math.abs(dv).toFixed(1)+'°',-72+fx);if(Math.abs(dt)>2.5)pill((dt>0?'R':'L')+' extorsion '+Math.abs(dt).toFixed(1)+'°',72+fx);
-    c.restore();}}
   c.restore();
   const near=(f.dem||0)>0.5, dcm=near?VM.IPD/2/Math.tan((f.dem*D2R)/2):0;
   if(near){
@@ -1193,6 +1191,90 @@ $('aboutBtn').onclick=()=>$('aboutPanel').classList.toggle('on');$('aboutX').onc
  $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.p==='quiz'&&!Q)intro();});
  intro();
  window.__quiz={CASES,start:()=>{$('qN').value='5';start();},get Q(){return Q;}};
+})();
+
+/* ---------- animated vestibular-rehabilitation exercise guide ---------- */
+(function(){
+ const EX={
+  x1:{n:'Gaze stabilisation x1 (head moves, target fixed)',prog:'gaze1, gaze2, full',
+   how:['Hold a card with a large letter at arm’s length (or tape it to a wall about 1 m away) at eye level.','Keep the letter in focus while you turn your head side to side, about 1–2 turns a second. Move only as fast as the letter stays clear.','Do 1 minute, rest, then repeat with the head moving up and down.','3–5 times a day, so that the total is 20–40 minutes. Mild, short-lived dizziness is expected; it should settle within about 30 minutes.','Progress: faster head movement, standing, a narrower stance, then a busy or patterned background.'],
+   cap:['Head turns side to side; the eyes stay on the letter']},
+  x2:{n:'Gaze stabilisation x2 (head and target move opposite ways)',prog:'gaze2, full',
+   how:['Hold the card in one hand at arm’s length.','Move your head one way and the card the other way at the same time, keeping the letter in focus. The eyes then turn about twice as much as in x1.','1 minute horizontally, then 1 minute vertically. Rest between bouts.','Start only after x1 is comfortable. Sit first, then stand.','Stop and rest if the symptoms become strong; they should ease within about 30 minutes.'],
+   cap:['Head goes one way, the letter goes the other way']},
+  bd:{n:'Habituation: Brandt-Daroff (repeated provoking positions)',prog:'habit, full',
+   how:['Sit on the edge of a bed, feet on the floor, then turn the head 45° to one side.','Lie down quickly on the opposite side with the nose up (head still turned 45° upward). Stay 30 seconds, or until the dizziness settles.','Sit up and wait 30 seconds.','Repeat to the other side. 5 repetitions each side, 3 times a day, for about 2 weeks or until 2 days free of symptoms.','Not for neck or back problems or in the first days of a new, severe vertigo. For a confirmed posterior-canal BPPV a repositioning manoeuvre (Epley) is the first treatment; the model does not simulate BPPV.'],
+   cap:['Sit → lie on the side (head turned 45° up) → sit → other side']},
+  bal:{n:'Balance training (progressive stances)',prog:'full',
+   how:['Stand in a corner or beside a wall with a chair nearby; touch the wall if you need to.','Stages of 30 seconds each: feet apart, feet together, tandem (heel to toe), one leg, then the same on a foam pad, and finally with the eyes closed.','Move to the next stage only when the current one is steady for 30 seconds.','5 repetitions of each stage, once or twice a day.','Add small head turns last. Keep a hand near a support.'],
+   cap:['Stage 1: feet apart, eyes open','Stage 2: feet together','Stage 3: tandem (heel to toe)','Stage 4: one leg','Stage 5: on foam, eyes closed']},
+  walk:{n:'Walking with head turns',prog:'full',
+   how:['Walk along a hallway or a clear path, close to a wall.','Every 2–3 steps turn the head to look to the left, then to the right. Keep walking steadily.','Then repeat with nodding (up and down) head movements.','Progress to walking with quick turns, over uneven ground or in a busy place, always with someone near.','10 minutes a day.'],
+   cap:['Walk; turn the head every 2–3 steps (top view of the head, right)']},
+  eye:{n:'Eye movements: saccades and smooth pursuit (substitution)',prog:'gaze2, full',
+   how:['Hold two targets (letters) at arm’s length, about shoulder-width apart, with the head still.','Saccades: look quickly from one letter to the other and back. 1 minute.','Smooth pursuit: follow your thumb as it moves slowly side to side, then up and down, keeping the head still. 1 minute each.','These train the eyes that compensate for a weak VOR (catch-up saccades, pursuit).','Combine later with head movement.'],
+   cap:['Saccades: A ↔ B with the head still','Smooth pursuit: follow the thumb']}};
+ const keys=Object.keys(EX),sel=$('exSel');
+ sel.innerHTML=keys.map(k=>'<option value="'+k+'">'+EX[k].n+'</option>').join('');
+ let playing=true,t0=performance.now(),tPaused=0,tp=0;
+ function how(){const e=EX[sel.value];$('exHow').innerHTML='<ol style="margin:4px 0 4px 18px;padding:0">'+e.how.map(s=>'<li>'+s+'</li>').join('')+'</ol><i>Part of programmes:</i> '+e.prog.split(', ').map(k=>VM.REHAB[k].n).join('; ')+'. <i>Educational illustration; a vestibular physiotherapist tailors the exercises, and new neurological symptoms need a medical review.</i>';}
+ sel.onchange=()=>{t0=performance.now();tPaused=0;how();};
+ $('exPlay').onclick=()=>{playing=!playing;$('exPlay').textContent=playing?'Pause':'Play';if(playing)t0=performance.now()-tPaused*1000;};
+ function person(c,hx,hy,r,yaw,look){}  // placeholder (kept simple)
+ function head(c,x,y,r,nose){const sk=skinC().face,hc=HAIRS[LOOK.hair][1];
+  c.fillStyle=skinC().ear;c.beginPath();c.arc(x-r,y,r*0.2,0,7);c.arc(x+r,y,r*0.2,0,7);c.fill();
+  c.fillStyle=hc;c.beginPath();c.arc(x,y,r,0,7);c.fill();c.fillStyle=sk;c.beginPath();c.arc(x+Math.sin(nose)*r*0.3,y-Math.cos(nose)*r*0.2,r*0.62,0,7);c.fill();
+  c.fillStyle=skinC().neck;c.beginPath();const nx=x+Math.sin(nose)*r*1.05,ny=y-Math.cos(nose)*r*1.05;c.moveTo(nx+Math.cos(nose)*5,ny+Math.sin(nose)*5);c.lineTo(nx-Math.cos(nose)*5,ny-Math.sin(nose)*5);c.lineTo(x+Math.sin(nose)*r*1.35,y-Math.cos(nose)*r*1.35);c.closePath();c.fill();c.strokeStyle=skinC().edge;c.lineWidth=1.2;c.stroke();}
+ function card(c,x,y,ch,col){c.fillStyle=col||'#fff';c.strokeStyle='#456';c.lineWidth=1.5;c.fillRect(x-17,y-14,34,28);c.strokeRect(x-17,y-14,34,28);c.fillStyle='#123';c.font='700 18px system-ui';c.textAlign='center';c.fillText(ch,x,y+6);}
+ function limb(c,x1,y1,x2,y2,w){c.strokeStyle='#52606d';c.lineWidth=w||6;c.lineCap='round';c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();}
+ function faceEyes(c,cx,cy,gx,gy,closed){const sk=skinC();c.fillStyle=sk.face;c.strokeStyle=sk.edge;c.lineWidth=2;c.beginPath();c.ellipse(cx,cy,44,54,0,0,7);c.fill();c.stroke();
+  const hc=HAIRS[LOOK.hair][1];c.save();c.beginPath();c.ellipse(cx,cy,44,54,0,0,7);c.clip();if(STYLES[LOOK.style][1]!=='bald'){c.fillStyle=hc;c.beginPath();c.ellipse(cx,cy-18,50,46,0,Math.PI,2*Math.PI);c.fill();c.fillRect(cx-50,cy-20,100,2);}c.restore();
+  for(const s of[-17,17]){c.fillStyle='#fff';c.beginPath();c.ellipse(cx+s,cy+2,11,7.5,0,0,7);c.fill();c.strokeStyle=sk.edge;c.stroke();
+   if(closed){c.beginPath();c.moveTo(cx+s-9,cy+2);c.lineTo(cx+s+9,cy+2);c.stroke();}
+   else{c.fillStyle=EYES[LOOK.eye][1];c.beginPath();c.arc(cx+s+gx*5,cy+2+gy*3,5,0,7);c.fill();c.fillStyle='#000';c.beginPath();c.arc(cx+s+gx*5,cy+2+gy*3,2.2,0,7);c.fill();}}
+  c.strokeStyle=sk.line;c.lineWidth=2;c.beginPath();c.moveTo(cx-12,cy+34);c.quadraticCurveTo(cx,cy+39,cx+12,cy+34);c.stroke();}
+ function arrowC(c,x,y,r,a0,a1){c.strokeStyle='#c9772a';c.lineWidth=2.5;c.beginPath();c.arc(x,y,r,a0,a1);c.stroke();const ex=x+Math.cos(a1)*r,ey=y+Math.sin(a1)*r,d=a1>a0?1:-1,ta=a1+d*Math.PI/2;c.fillStyle='#c9772a';c.beginPath();c.moveTo(ex,ey);c.lineTo(ex+Math.cos(ta-d*0.5)*-9,ey+Math.sin(ta-d*0.5)*-9);c.lineTo(ex+Math.cos(ta+d*0.5)*-9,ey+Math.sin(ta+d*0.5)*-9);c.closePath();c.fill();}
+ function scene(c,k,t){c.clearRect(0,0,440,230);c.textAlign='center';let cap=EX[k].cap[0];
+  if(k==='x1'||k==='x2'){c.fillStyle='#e9e4da';c.fillRect(0,0,440,16);c.fillStyle='#8a8f98';c.font='11px system-ui';c.fillText('wall',30,12);
+   const s=Math.sin(t*2*Math.PI*0.55),yaw=s*0.5,hx=220,hy=170,tx=k==='x1'?220:220-95*s,ty=52;
+   card(c,tx,ty,'A');c.strokeStyle='#2a7d94';c.setLineDash([5,4]);c.lineWidth=2;c.beginPath();c.moveTo(hx,hy);c.lineTo(tx,ty+16);c.stroke();c.setLineDash([]);
+   c.fillStyle='#52606d';c.beginPath();c.ellipse(hx,hy+42,52,18,0,0,7);c.fill();head(c,hx,hy,26,yaw);
+   c.fillStyle='#2a7d94';c.font='600 11px system-ui';c.fillText('eyes on the letter',(hx+tx)/2+(k==='x1'?44:-4),(hy+ty)/2+6);
+   arrowC(c,hx,hy,44,-Math.PI*0.8,-Math.PI*0.2);c.fillStyle='#8a8f98';c.font='11px system-ui';c.fillText('top view',400,222);}
+  else if(k==='bd'){const ph=(t/4)%4,seq=[0,1,0,-1],a=[],f=ph%1,i=Math.floor(ph),A=seq[i],B=seq[(i+1)%4],ease=f<0.6?0:(f-0.6)/0.4,m=A+(B-A)*(ease*ease*(3-2*ease));
+   cap=['Sit on the edge, head turned 45°','Lie on the left side, head 45° up: wait 30 s','Sit up: wait 30 s','Lie on the right side, head 45° up: wait 30 s'][Math.round(ph)%4];
+   c.fillStyle='#d8c9ac';c.fillRect(40,150,360,26);c.fillStyle='#b9a98a';c.fillRect(40,176,360,8);c.fillStyle='#fff';c.fillRect(46,142,100,10);
+   const hip={x:220,y:140},ang=m*Math.PI*0.43,tx=hip.x+Math.sin(ang)*64,ty=hip.y-Math.cos(ang)*64;
+   limb(c,hip.x,hip.y,hip.x-Math.sin(ang)*8,hip.y+46+Math.abs(m)*-30,9);limb(c,hip.x,hip.y,tx,ty,13);
+   const hx=hip.x+Math.sin(ang)*94,hy=hip.y-Math.cos(ang)*94;head(c,hx,hy,20,ang*0.3+Math.sign(m||1)*0.2);
+   c.fillStyle='#8a8f98';c.font='11px system-ui';c.fillText('bed',60,198);}
+  else if(k==='bal'){const st=Math.floor(t/3.5)%5;cap=EX.bal.cap[st];const sw=Math.sin(t*3.1)*(0.4+st*0.35)*Math.PI/180,fx=150,fy=200;
+   c.fillStyle='#e9e4da';c.fillRect(40,20,14,175);c.fillStyle='#8a8f98';c.font='11px system-ui';c.fillText('wall',47,14);
+   c.fillStyle='#d8c9ac';c.fillRect(350,150,40,45);c.fillStyle='#8a8f98';c.fillText('chair',370,208);
+   c.fillStyle='#bdd3c6';if(st===4){c.fillRect(150,fy+2,160,14);c.fillStyle='#8a8f98';c.fillText('foam',230,fy+28);}
+   c.fillStyle='#bbb';c.fillRect(120,fy+(st===4?16:2),200,3);
+   c.save();c.translate(230,fy);c.scale(0.8,0.8);c.rotate(sw);
+   const sp=[34,10,5,0,0][st];limb(c,0,-84,-sp,0,8);
+   if(st===3){limb(c,0,-84,4,-34,8);limb(c,4,-34,26,-30,8);}else limb(c,0,-84,sp,0,8);
+   limb(c,0,-84,0,-150,13);limb(c,0,-146,-34,-120,6);limb(c,0,-146,34,-120,6);head(c,0,-176,22,0);
+   const cl=st===4;c.strokeStyle='#123';c.lineWidth=2;if(cl){c.beginPath();c.moveTo(-12,-178);c.lineTo(-4,-178);c.moveTo(4,-178);c.lineTo(12,-178);c.stroke();}else{c.fillStyle='#123';c.beginPath();c.arc(-8,-178,2,0,7);c.arc(8,-178,2,0,7);c.fill();}
+   c.restore();c.fillStyle='#c9772a';c.font='600 11px system-ui';c.fillText('stage '+(st+1)+' of 5',360,40);}
+  else if(k==='walk'){const ph=t*2.2,hy=96,fy=190;c.fillStyle='#e9e4da';c.fillRect(0,fy,440,6);for(let x=-((t*70)%40);x<440;x+=40){c.fillStyle='#cfc8b8';c.fillRect(x,fy+8,22,3);}
+   const sw=Math.sin(ph),hx=170;limb(c,hx,hy+42,hx+sw*28,fy,9);limb(c,hx,hy+42,hx-sw*28,fy,9);limb(c,hx,hy-6,hx,hy+44,15);limb(c,hx,hy,hx-sw*22,hy+34,6);limb(c,hx,hy,hx+sw*22,hy+34,6);
+   const turn=Math.sin(t*2*Math.PI*0.4),side=turn>0?1:-1;
+   c.fillStyle=HAIRS[LOOK.hair][1];c.beginPath();c.arc(hx,hy-30,22,0,7);c.fill();c.fillStyle=skinC().face;c.beginPath();c.arc(hx+10,hy-28,15,0,7);c.fill();c.fillStyle='#123';c.beginPath();c.arc(hx+16,hy-32,2,0,7);c.fill();
+   c.fillStyle='#2a7d94';c.font='700 13px system-ui';c.fillText(side>0?'look right':'look left',hx,hy-62);
+   c.fillStyle='#fffdf8';c.strokeStyle='#bbb';c.beginPath();c.arc(340,110,48,0,7);c.fill();c.stroke();c.fillStyle='#8a8f98';c.font='11px system-ui';c.fillText('top view',340,176);head(c,340,110,26,turn*0.9);c.fillStyle='#c9772a';c.fillText('forward ↑',340,52);}
+  else if(k==='eye'){const L=t%16,ph=L<8?0:1;let gx=0,gy=0,tx=0;cap=EX.eye.cap[ph];
+   card(c,70,115,'A');card(c,370,115,'B');
+   if(ph===0){const on=Math.floor(t/0.8)%2;gx=on?1:-1;gy=0;c.strokeStyle='#2a7d94';c.setLineDash([4,4]);c.lineWidth=1.5;c.beginPath();c.moveTo(220,118);c.lineTo(on?353:87,115);c.stroke();c.setLineDash([]);}
+   else{tx=Math.sin(t*2*Math.PI*0.25);gx=tx;c.fillStyle=skinC().fing;c.strokeStyle=skinC().edge;c.lineWidth=1.6;c.beginPath();c.arc(220+tx*120,196,13,0,7);c.fill();c.stroke();c.strokeStyle='#2a7d94';c.setLineDash([4,4]);c.beginPath();c.moveTo(220,118);c.lineTo(220+tx*120,185);c.stroke();c.setLineDash([]);c.fillStyle='#8a8f98';c.font='11px system-ui';c.fillText('thumb',220+tx*120,222);}
+   faceEyes(c,220,92,gx,0,false);c.fillStyle='#c9772a';c.font='600 11px system-ui';c.fillText('head still',220,178);}
+  $('exCap').textContent=cap;}
+ let lastCap='';
+ function loop(now){requestAnimationFrame(loop);const cv=$('exCv');if(!cv||!cv.offsetParent)return;const t=playing?(now-t0)/1000:tPaused;if(playing)tPaused=t;
+  const {c}=sizeCv(cv,440,230);scene(c,sel.value,t);}
+ how();requestAnimationFrame(loop);
 })();
 /* ---------- rehabilitation tab ---------- */
 (function(){

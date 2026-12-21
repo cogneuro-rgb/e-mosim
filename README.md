@@ -15,6 +15,7 @@ E-MoSim is an eye movement simulator built to improve clinical understanding and
 - Anatomy page and a mathematics page with every equation
 - Case-based quiz (28 cases) in which the lesion is hidden until you answer
 - Smooth pursuit with cortical stages (MT/MST visual motion, FEF pursuit area), directional gains and a blanked-target test
+- Vestibular rehabilitation: recovery curves and an animated exercise guide (gaze stabilisation x1 and x2, Brandt-Daroff, balance, walking with head turns, saccades and pursuit)
 - Parameter fitting for VOR dynamics and the HGF
 - Runs fully offline; installable as an app
 
